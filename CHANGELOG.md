@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.1] — 2026-11-29
+
+- **VoidHub window, Start page:** the weather where you are, next to your zone, with an animated sky behind your name: rain, snow, a sandstorm, the sun by day, or the moon and stars on a clear night.
+- **VoidHub window:** new pictures for VoidHonor (the battleground box with its capture timers) and VoidChat (the Trade board) on the pages of Void addons you don't have yet.
+
 ## [1.4.0] — 2026-11-28
 
 - **PvP setup swap.** With VoidSequencer, switching its key 1 mode to PvP swaps what's on keys 2-7 (your Stealth and form bars too), Shift 1-7 and your gear to your PvP setup; switching back to ST or AoE puts your dungeon setup back. The first time into a mode nothing moves: set it up, and the next switch saves it. Out of combat only: a switch mid-fight swaps when the fight ends.
