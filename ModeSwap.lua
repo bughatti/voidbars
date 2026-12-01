@@ -45,9 +45,16 @@ end
 local function worn()
     local g = {}
     local ride = VoidBarsCharDB and VoidBarsCharDB.mountSaved or {}
+    local mg = VB.MountGear
     for _, slot in ipairs(GEAR) do
         local r = ride[slot]
         if r and r.back ~= nil then g[slot] = r.back or false else g[slot] = GetInventoryItemLink("player", slot) or false end
+        -- riding gear still on without a ride record (the user's PvP setup of 11-28 held spurred boots, riding gloves
+        -- and Carrot on a Stick, so PvP mode put them on): leave the slot out (false = not swapped) rather than save it
+        local link = g[slot]
+        if link and mg and mg.IsRiding and mg.IsRiding(link, function() return C_TooltipInfo.GetHyperlink(link) end) then
+            g[slot] = false
+        end
     end
     return g
 end

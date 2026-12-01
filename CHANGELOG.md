@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.4.3] — 2026-12-01
+
+- **PvP / dungeon setups never save riding gear.** If you switched modes while still wearing riding gear (spurred boots, riding gloves, Carrot on a Stick), the setup could save those pieces and put them back on every time you switched to that mode. Riding pieces are now left out, so a switch keeps what you're wearing in those slots.
+
 ## [1.4.2] — 2026-11-30
 
 - **VoidHub window (WoW Forever): no more redrawing over and over.** Its pages redraw only when something they're waiting for arrives. The Quest Book page used to redraw whenever any item loaded anywhere in the game (tooltips, the Auction House), and the gear upgrade pages could redraw every second with a short pause.
