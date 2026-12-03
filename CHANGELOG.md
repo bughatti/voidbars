@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.4] — 2026-12-03
+
+- **VoidHub window:** VoidDungeon is listed as part of VoidMap now (it moved into VoidMap 0.4.0).
+- **VoidHub window:** the PvP rank page marks your next rank on its bar; with VoidHonor installed, its voidscout.io sharing switches show there too; a new VoidLayer picture.
+
 ## [1.4.3] — 2026-12-01
 
 - **PvP / dungeon setups never save riding gear.** If you switched modes while still wearing riding gear (spurred boots, riding gloves, Carrot on a Stick), the setup could save those pieces and put them back on every time you switched to that mode. Riding pieces are now left out, so a switch keeps what you're wearing in those slots.
