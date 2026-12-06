@@ -1,18 +1,20 @@
 ----------------------------------------------------------------------
--- VoidBars — PvP setup: VoidSequencer's PvP mode swaps your keys and your gear (the user, 2026-11-27: "the
--- st/aoe/pvp mode button, we need to setup when i select pvp it swaps gear and my naga buttons 2-7 and shift 1-7, 1
--- will stay the sequancer but have either the pvp seq or dungeon seq").
+-- VoidBars — setups that follow VoidSequencer's activity: Dungeon, PvP, Farming (the user, 2026-11-27: "when i
+-- select pvp it swaps gear and my naga buttons 2-7 and shift 1-7, 1 will stay the sequancer"; 2026-12-05: "i like
+-- the idea of dungeon, pvp and farming with the ability in dungeon to switch between st and aoe, i just need it
+-- clean, not confusing").
 --
--- Two setups per character, "pve" (ST and AoE) and "pvp". Each holds:
+-- One setup per activity, per character: "pve" (Dungeon: its Single Target and AoE alike), "pvp", "farm". Each holds:
 --   actions  what sits behind keys 2-7 and Shift 1-7: every page those keys can show (keys 2-7 on the main bar also
 --            flip to the stealth / form pages), read from your bindings, so it follows wherever you bound them
 --   gear     every worn piece but shirt and tabard (an empty slot is left as it is, never stripped)
--- Crossing into or out of PvP mode saves the setup you're leaving and puts the other one on. The first time into a
--- mode nothing changes: set up your keys and gear, and the next switch saves them. ST <-> AoE never swaps.
--- Key 1 is VoidSequencer's own binding and is never touched; its rotation follows the mode by itself.
+-- Picking another activity on VoidSequencer's switch saves the setup you're leaving and puts that one on. The first
+-- time into an activity nothing changes: set up your keys and gear, and the next switch saves them. ST <-> AoE never
+-- swaps. Key 1 is VoidSequencer's own binding and is never touched; its rotation follows the activity by itself.
 -- Out of combat only (placing actions and changing armor are blocked in combat): a switch in a fight swaps the
--- moment it ends. Works without VoidSequencer too: then there's no mode to follow and nothing happens.
--- VoidBarsCharDB.modeSets = { pve = {actions, gear}, pvp = {...} }, VoidBarsCharDB.modeCur = "pve" | "pvp".
+-- moment it ends. Without VoidSequencer there's no activity to follow and nothing happens.
+-- VoidBarsCharDB.modeSets = { pve = {actions, gear}, pvp = {...}, farm = {...} }, VoidBarsCharDB.modeCur = the one on.
+-- (The named setups and "Bars:" dropdown of 12-03, never released, became the Farming setup: see Migrate.)
 ----------------------------------------------------------------------
 local _, VB = ...
 
@@ -133,42 +135,93 @@ local function db()
     return VoidBarsCharDB
 end
 
-M.LABEL = { pve = "dungeon", pvp = "PvP" }
+M.LABEL = { pve = "Dungeon", pvp = "PvP", farm = "Farming" }
+local function label(key) return M.LABEL[key] or key end
+M.Label = label
 
--- the mode VoidSequencer is in now -> swap if it isn't the setup we have on
-function M.Sync(pvp)
-    if not VoidBarsCharDB then return end
-    local want = pvp and "pvp" or "pve"
+-- VoidSequencer's activity -> our setup key; nil without VoidSequencer. Its 1.4.x only knows PvP (IsPvpMode).
+local function seqSet()
+    local api = _G.VoidSequencerAPI
+    if not api then return nil end
+    if api.Activity then
+        local a = api.Activity()
+        return (a == "pvp" and "pvp") or (a == "farm" and "farm") or "pve"
+    end
+    if api.IsPvpMode then return api.IsPvpMode() and "pvp" or "pve" end
+    return nil
+end
+M.SeqSet = seqSet
+
+-- The unreleased named setups (12-03, the "Bars:" dropdown; only the user ever had them): the first one that ran the
+-- farming rotation becomes the Farming setup. Every other one is KEPT, out of the way, in VoidBarsCharDB.oldSetups
+-- (nothing is thrown away; Codex 12-05: a setup someone named "farm" sat on the new Farming key). The setups' saved
+-- key-1 rotation (rot) is gone: the activity decides key 1 now.
+function M.Migrate()
     local d = db()
-    if not d.modeCur then d.modeCur = want; return end   -- first run: what you wear now belongs to this mode
-    if d.modeCur == want then return end
-    VB:RunOutOfCombat("modeswap", function()
-        -- the mode may have changed back during the fight
-        local api = _G.VoidSequencerAPI
-        local nowPvp = api and api.IsPvpMode and api.IsPvpMode()
-        local target = nowPvp and "pvp" or "pve"
-        if d.modeCur == target then return end
-        d.modeSets[d.modeCur] = M.Snapshot()
-        local set = d.modeSets[target]
-        local was = d.modeCur
-        d.modeCur = target
-        if not set then
-            VB:Print(("%s setup: first time. Put your %s keys and gear on now; switching back saves them and puts your %s setup on."):format(
-                M.LABEL[target], M.LABEL[target], M.LABEL[was]))
-            return
+    if d.modeNames then
+        local farm, curNamed
+        for _, n in ipairs(d.modeNames) do
+            if n == d.modeCur then curNamed = true end   -- the one on was a named setup (even one called "farm")
+            local s = d.modeSets[n]
+            if s then
+                d.modeSets[n] = nil
+                if not farm and type(s.rot) == "string" and s.rot:find(":Farming$") then
+                    farm = s
+                else
+                    d.oldSetups = d.oldSetups or {}
+                    d.oldSetups[n] = s
+                end
+            end
         end
-        local placed, cleared, pieces, missing = M.Apply(set)
-        VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s."):format(M.LABEL[target], placed, cleared,
-            pieces, #missing > 0 and (", not in your bags: " .. table.concat(missing, ", ")) or ""))
-    end)
+        if farm then d.modeSets.farm = farm end
+        -- a named setup was on: what you wear now belongs to whatever VoidSequencer's switch says at the first sync
+        -- (first-run rule: nothing swaps, nothing saved over). The old code only swapped on PvP changes, so a named
+        -- setup could stay "on" while you played something else: the user's was BRDFarm while he ran dungeons with his
+        -- Mutilate keys (12-05); treating BRDFarm as still on would have saved those over it and pulled the old
+        -- Dungeon setup on mid-run.
+        if curNamed then d.modeCur = nil end
+        d.modeNames = nil
+    end
+    d.modeSeq = nil
+    for _, s in pairs(d.modeSets) do if type(s) == "table" then s.rot = nil end end
+end
+
+-- save the setup you're leaving, put the other on (out of combat; called inside RunOutOfCombat)
+local function switchNow(d, target)
+    if not target or d.modeCur == target then return end
+    if d.modeCur then d.modeSets[d.modeCur] = M.Snapshot() end
+    local set = d.modeSets[target]
+    local was = d.modeCur
+    d.modeCur = target
+    if not set then
+        VB:Print(("%s setup: first time. Put your %s keys and gear on now; switching away saves them%s."):format(
+            label(target), label(target), was and (" and puts your " .. label(was) .. " setup on") or ""))
+        return
+    end
+    local placed, cleared, pieces, missing = M.Apply(set)
+    VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s."):format(label(target), placed, cleared,
+        pieces, #missing > 0 and (", not in your bags: " .. table.concat(missing, ", ")) or ""))
+end
+
+-- VoidSequencer's activity was set (a pick, ST <-> AoE, the login push): put its setup on when it differs. In a fight
+-- it waits; the activity is read again when the fight ends, so picking and picking back inside one fight does nothing.
+function M.Sync()
+    if not VoidBarsCharDB then return end
+    local want = seqSet()
+    if not want then return end
+    local d = db()
+    if not d.modeCur then d.modeCur = want return end   -- first run: what you wear now belongs to this activity
+    if d.modeCur == want then return end
+    VB:RunOutOfCombat("modeswap", function() switchNow(d, seqSet()) end)
 end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function()
+    if VoidBarsCharDB then M.Migrate() end
     local api = _G.VoidSequencerAPI
     if not (api and api.OnModeChange) then return end
     api.OnModeChange(M.Sync)
-    -- the mode as it stands after login (VoidSequencer pushes it again when its rotation loads)
-    C_Timer.After(3, function() if api.IsPvpMode then M.Sync(api.IsPvpMode()) end end)
+    -- the activity as it stands after login (VoidSequencer pushes it again when its rotation loads)
+    C_Timer.After(3, M.Sync)
 end)

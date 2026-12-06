@@ -172,6 +172,90 @@ local FOREVER_SUB_OFF = { ["Feint"] = true, ["Expose Armor"] = true, ["Disarm Tr
 local FOREVER_SUB_STEALTH = { [2] = "Sap", [3] = "Kick" }   -- trimmed 2026-11-28: key 1 opens (Premeditation, Cheap Shot)
 local STEALTH_PAGE = 7
 
+-- WoW Forever Rogue on VoidSequencer's farming rotation (FOREVER_ROGUE:Farming; the user, 2026-12-03: "best setup for
+-- this brd run for buttons 1-7 ... i need a suggested for gold farming, pick pocket and kill a couple bosses"). Key 1
+-- fights (Premeditation + Garrote, Hemorrhage, Slice and Dice, Death Mark, Eviscerate, Ghostly Strike, Shank). Out of
+-- Stealth: the stun, the escapes, then Gouge / Blind for an add and Preparation. Death Mark is key 1's since 12-03
+-- (pressed by hand it spent the points key 1 counts on: Pyromancer log, 1-point Death Mark + Eviscerate). In Stealth (the
+-- keys 2-7 page): Pick Pocket on 2 (a macro of yours that casts it wins: a mouseover one picks without targeting), Kick
+-- stays 3, Sap, Distract (turn a patrol), Cheap Shot (a caster you want stunned, not Garroted). Keys with nothing
+-- planned are emptied, like the PvP set (fewest buttons).
+local FOREVER_FARM_ROGUE = { "Stealth", "Kidney Shot", "Vanish", "Evasion", "Sprint", "Gouge", "Blind", "Preparation" }
+local FOREVER_FARM_STEALTH = { [2] = "Pick Pocket", [3] = "Kick", [4] = "Sap", [5] = "Distract", [6] = "Cheap Shot" }
+-- a macro of yours that casts Pick Pocket (account or character), else nil
+local function PickPocketMacro()
+    for i = 1, (MAX_ACCOUNT_MACROS or 120) + (MAX_CHARACTER_MACROS or 18) do
+        local name, _, body = GetMacroInfo(i)
+        -- every /cast in it casts Pick Pocket and nothing else (Codex 12-03: not "#showtooltip Pick Pocket" on a macro
+        -- casting something else; and a pick-then-Ambush opener macro casts Ambush on the same press)
+        local casts, only = 0, true
+        for line in (type(body) == "string" and body or ""):gmatch("[^\r\n]+") do
+            local rest = line:match("^%s*/cast%s+(.*)$")
+            if rest then
+                for clause in (rest .. ";"):gmatch("([^;]*);") do
+                    local sp = strtrim((clause:gsub("%b[]", "")))
+                    if sp ~= "" then
+                        casts = casts + 1
+                        if sp ~= "Pick Pocket" then only = false end
+                    end
+                end
+            elseif line:match("^%s*/") and not line:match("^%s*/stopmacro") then
+                only = false   -- /castsequence, /use, /run ...: not a plain Pick Pocket button
+            end
+        end
+        if name and casts > 0 and only then return name end
+    end
+    return nil
+end
+-- Your own Evasion + Blood Fury macro for the farming set's Evasion key (the user, 2026-12-04: "take blade fury out
+-- and lets add it back to evasion, thats when it always worked the best"; Blood Fury left key 1's farming rotation in
+-- VoidSequencer rev 5). A macro of yours whose /cast lines cast both Evasion and Blood Fury, and nothing that has its
+-- own key in the farming set (so a "Panic" macro that also burns Sprint isn't picked). Account or character, else nil.
+local function EvasionMacro(ownKeys)
+    for i = 1, (MAX_ACCOUNT_MACROS or 120) + (MAX_CHARACTER_MACROS or 18) do
+        local name, _, body = GetMacroInfo(i)
+        local evasion, fury, ok = false, false, true
+        for line in (type(body) == "string" and body or ""):gmatch("[^\r\n]+") do
+            local rest = line:match("^%s*/cast%s+(.*)$")
+            if rest then
+                for clause in (rest .. ";"):gmatch("([^;]*);") do
+                    local sp = strtrim((clause:gsub("%b[]", "")))
+                    if sp == "Evasion" then evasion = true
+                    elseif sp == "Blood Fury" then fury = true
+                    elseif sp ~= "" and ownKeys[sp] then ok = false end
+                end
+            elseif line:match("^%s*/") and not line:match("^%s*/stopmacro") then
+                ok = false   -- /castsequence, /use, /run ...: not a plain cooldown button
+            end
+        end
+        if name and evasion and fury and ok then return name end
+    end
+    return nil
+end
+VB.EvasionMacro = EvasionMacro
+
+-- VoidSequencer's activity: "dungeon", "pvp" or "farm" (its 1.4.x: dungeon / pvp only); nil without it
+local function SeqActivity()
+    local api = _G.VoidSequencerAPI
+    if not api then return nil end
+    if api.Activity then return api.Activity() end
+    if api.IsPvpMode then return api.IsPvpMode() and "pvp" or "dungeon" end
+    return nil
+end
+VB.SeqActivity = SeqActivity
+
+-- WoW Forever Rogue on VoidSequencer's Mutilate rotation (Dungeon with the Mutilate talent set; the user, 2026-12-05:
+-- "build my seq and bars for this build, i will be doing dungeons today"). Key 1 casts Mutilate, Eviscerate, Slice and Dice, Cold
+-- Blood, Shank, and Cheap Shot / Mutilate from Stealth. The keys, in this order: Feint (threat: Mutilate crits pull
+-- aggro), Kidney Shot, Evasion, Vanish, Blood Fury (his Orc cooldown, for bosses: not key 1's, a pack would burn it),
+-- Sprint, Stealth, Gouge, Blind, Expose Armor (a group with no Warrior), Rupture. The whole set: no spellbook
+-- top-up after it, but NOT trimmed: a key this list doesn't fill keeps what you put there (a bandage, a potion).
+-- In Stealth (keys 2-7): Sap 2, Kick 3, Garrote 4 (a boss opener from behind, Blood Splatter + Opportunity), Distract
+-- 5; the other stealth keys keep what's there.
+local FOREVER_MUT_ROGUE = { "Feint", "Kidney Shot", "Evasion", "Vanish", "Blood Fury", "Sprint", "Stealth", "Gouge",
+    "Blind", "Expose Armor", "Rupture" }
+local FOREVER_MUT_STEALTH = { [2] = "Sap", [3] = "Kick", [4] = "Garrote", [5] = "Distract" }
+
 local FOREVER_OFF_KEYS ={ ["Righteous Fury"] = true, ["Cleanse"] = true, ["Purify"] = true }
 local KEEP_BLESSINGS = { ["Blessing of Protection"] = true, ["Blessing of Freedom"] = true, ["Blessing of Sacrifice"] = true }
 local function OffKeys(id, name, class)
@@ -497,13 +581,22 @@ function VB:BuildSuggestion(fresh)
     if IS_FOREVER and FOREVER_LIST[class] then
         def = { interrupt = def.interrupt, taunt = def.taunt, list = FOREVER_LIST[class] }
     end
-    -- the Subtlety daggers set: the measured list, in its own order, plus the stealth page
-    -- only while VoidSequencer's PvP rotation runs key 1 (Codex 11-28: without it, or in dungeon mode, the trimmed
-    -- list would clear the keys that hold Hemorrhage and Eviscerate with nothing casting them)
-    local api = _G.VoidSequencerAPI
-    local subRogue = IS_FOREVER and class == "ROGUE" and KnownID("Hemorrhage") ~= nil and SeqActive()
-        and api and api.IsPvpMode and api.IsPvpMode() and true or false
+    -- WoW Forever rogue: the list follows VoidSequencer's activity (Dungeon / PvP / Farming) and talent set.
+    -- PvP on the Subtlety daggers set: the measured list, in its own order, plus the stealth page, only while key 1
+    -- runs the PvP rotation (Codex 11-28: without it, or in Dungeon, the trimmed list would clear the keys that hold
+    -- Hemorrhage and Eviscerate with nothing casting them)
+    local act = IS_FOREVER and class == "ROGUE" and SeqActive() and SeqActivity() or nil
+    local subRogue = act == "pvp" and KnownID("Hemorrhage") ~= nil
     if subRogue then def = { interrupt = def.interrupt, list = FOREVER_SUB_ROGUE, ordered = true } end
+    -- Farming: its own list and stealth page (trimmed like the PvP set)
+    local farmRogue = act == "farm"
+    if farmRogue then def = { interrupt = def.interrupt, list = FOREVER_FARM_ROGUE, ordered = true } end
+    -- Dungeon with the Mutilate set: its own ordered list and stealth openers, but nothing emptied
+    local mutRogue = act == "dungeon" and KnownID("Mutilate") ~= nil
+    if mutRogue then def = { interrupt = def.interrupt, list = FOREVER_MUT_ROGUE, ordered = true } end
+    local trimmed = subRogue or farmRogue
+    local stealthMap = (farmRogue and FOREVER_FARM_STEALTH) or (mutRogue and FOREVER_MUT_STEALTH) or FOREVER_SUB_STEALTH
+    local stealthPage = trimmed or mutRogue
     local skip = RotationSpells()
     local seq = SeqActive()
     local fixed = seq and FIXED[SpecID()]
@@ -569,11 +662,16 @@ function VB:BuildSuggestion(fresh)
     end
     -- the stealth page's openers: reserved first, so they don't also take a normal key (or show as "didn't fit")
     local stealthPicks = {}
-    if subRogue and seq then
+    if stealthPage and seq then
         for i = 2, 7 do
-            local nm = FOREVER_SUB_STEALTH[i]
+            local nm = stealthMap[i]
             local id = nm and ((interrupt and nm == interrupt.name and interrupt.id) or usable(nm))
             if id then stealthPicks[i] = { name = C_Spell.GetSpellName(id) or nm, id = id } end
+            -- Pick Pocket: your own macro for it when you have one (mouseover picks)
+            if id and nm == "Pick Pocket" then
+                local mac = PickPocketMacro()
+                if mac then stealthPicks[i] = { name = mac, macro = mac } end
+            end
         end
     end
     -- an ordered list (the Sub rogue's) keeps its own order ahead of the tooltip groups
@@ -657,19 +755,28 @@ function VB:BuildSuggestion(fresh)
     end
 
     local plan, damage = {}, {}
+    -- the farming set: your Evasion + Blood Fury macro on the Evasion key (EvasionMacro)
+    local evaMacro
+    if farmRogue then
+        local own = {}
+        for _, nm in ipairs(FOREVER_FARM_ROGUE) do if nm ~= "Evasion" then own[nm] = true end end
+        evaMacro = EvasionMacro(own)
+    end
     for _, k in ipairs(keys) do
         local p = (k.slot == base + INTERRUPT_KEY) and interrupt or pick[k.slot]
+        local mac = evaMacro and p and p.name == "Evasion" and evaMacro or nil
         -- the Sub (PvP) set's trimmed list: a key nothing is planned for is emptied (the user: fewest buttons)
-        plan[#plan + 1] = { slot = k.slot, key = KeyText(k.cmd, k.fallback), name = p and p.name, id = p and p.id,
-            clear = (subRogue and not p) or nil }
+        plan[#plan + 1] = { slot = k.slot, key = KeyText(k.cmd, k.fallback), name = mac or (p and p.name),
+            id = (not mac) and p and p.id or nil, macro = mac, clear = (trimmed and not p) or nil }
         if p and p.group == DAMAGE then damage[#damage + 1] = p.name end
     end
-    -- the rogue's stealth page (keys 2-7 in Stealth): Sap, Kick; the rest emptied
-    if subRogue and seq then
+    -- the rogue's stealth page (keys 2-7 in Stealth): PvP Sap, Kick; farming Pick Pocket, Kick, Sap, Distract, Cheap
+    -- Shot; the rest emptied. Mutilate: Sap, Kick, Garrote, Distract; the rest kept (not trimmed)
+    if stealthPage and seq then
         for i = 2, 7 do
             local p = stealthPicks[i]
             plan[#plan + 1] = { slot = (STEALTH_PAGE - 1) * 12 + i, key = KeyText("ACTIONBUTTON" .. i, tostring(i)) .. " (stealth)",
-                name = p and p.name, id = p and p.id, clear = (not p) or nil }
+                name = p and p.name, id = p and p.id, macro = p and p.macro, clear = (trimmed and not p) or nil }
         end
     end
     local extra = {}
@@ -767,9 +874,8 @@ function VB:SuggestLeftovers(plan)
                 local c = SpellAt(p.slot)
                 local _, cls = UnitClass("player")
                 local nm = c and C_Spell.GetSpellName(c)
-                local api = _G.VoidSequencerAPI
-                local subPvp = IS_FOREVER and cls == "ROGUE" and KnownID("Hemorrhage") ~= nil and SeqActive()
-                    and api and api.IsPvpMode and api.IsPvpMode()
+                local act = IS_FOREVER and cls == "ROGUE" and SeqActive() and SeqActivity() or nil
+                local subPvp = (act == "pvp" and KnownID("Hemorrhage") ~= nil) or act == "farm"
                 if (c and (planned[c] or smartSpell[c]))
                     or (subPvp and nm and FOREVER_SUB_OFF[nm])   -- the PvP set: group / dungeon tools come off
                     or (c and IS_FOREVER and VB.IsTracking(C_Spell.GetSpellName(c)))

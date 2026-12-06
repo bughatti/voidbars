@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.5] — 2026-12-06
+
+- **WoW Forever rogue: Dungeon, PvP and Farming setups.** With VoidSequencer, its switch now picks Dungeon, PvP or Farming, and each keeps its own keys 2-7, Shift 1-7 and gear: picking one saves the one you leave and puts the other on (out of combat). **What changed:** there's a third setup, Farming, next to Dungeon and PvP. Your Dungeon and PvP setups carry over as they are. Single Target / AoE still never swaps anything.
+- **WoW Forever rogue: suggested keys for Farming.** Stealth, Kick, Kidney Shot, Vanish, Evasion, Sprint on 2-7; Gouge, Blind, Preparation on Shift (keys you already have stay where they are); in Stealth Pick Pocket (your own Pick Pocket macro if you have one), Kick, Sap, Distract and Cheap Shot. Evasion's key takes your own macro that casts Evasion and Blood Fury together, if you have one (Blood Fury then goes out with Evasion, saved for the fight you choose).
+- **WoW Forever rogue: suggested keys for Mutilate daggers in Dungeon.** Feint, Kick, Kidney Shot, Evasion, Vanish and Blood Fury on 2-7; Sprint, Stealth, Gouge, Blind, Expose Armor and Rupture on Shift. In Stealth, Sap, Kick, Garrote and Distract go on keys 2-5. Keys the layout doesn't fill keep what you put there, such as a bandage.
+
 ## [1.4.4] — 2026-12-03
 
 - **VoidHub window:** VoidDungeon is listed as part of VoidMap now (it moved into VoidMap 0.4.0).
