@@ -8,6 +8,8 @@
 --   actions  what sits behind keys 2-7 and Shift 1-7: every page those keys can show (keys 2-7 on the main bar also
 --            flip to the stealth / form pages), read from your bindings, so it follows wherever you bound them
 --   gear     every worn piece but shirt and tabard (an empty slot is left as it is, never stripped)
+--   spec     with dual spec: which talent spec was on when you left it; switching to it activates that spec first
+--            (12-06; see "Talents" below)
 -- Picking another activity on VoidSequencer's switch saves the setup you're leaving and puts that one on. The first
 -- time into an activity nothing changes: set up your keys and gear, and the next switch saves them. ST <-> AoE never
 -- swaps. Key 1 is VoidSequencer's own binding and is never touched; its rotation follows the activity by itself.
@@ -61,8 +63,23 @@ local function worn()
     return g
 end
 
+-- Talents (the user, 12-06: "yes add it to the switch"; his Subtlety spec with Dirty Tricks is for PvP AND farming, his
+-- Dungeon one is Combat): each setup also keeps which of your two talent specs was on when you left it, and switching
+-- to it activates that spec first (Blizzard's own Activate button calls C_SpecializationInfo.SetActiveSpecGroup, not
+-- protected in the Forever 1.60.1 source; a 5 sec cast). Keys and gear go on once the cast is done (a spec change can
+-- bring its own action bars). It didn't start, you moved, a fight broke it: keys and gear still go on, you're told.
+local SPEC_CAST = { [63644] = true, [63645] = true }   -- Activate Secondary / Primary Spec
+local function specNow()
+    local SI = C_SpecializationInfo
+    local g = SI and SI.GetActiveSpecGroup and SI.GetActiveSpecGroup()
+    return type(g) == "number" and g or nil
+end
+local function dualSpec() return GetNumSpecGroups and (GetNumSpecGroups() or 0) > 1 or false end
+local function specName(g) return g == 1 and "Primary" or "Secondary" end
+M.SpecNow, M.DualSpec = specNow, dualSpec
+
 function M.Snapshot()
-    local s = { saved = time(), actions = {}, gear = worn() }
+    local s = { saved = time(), actions = {}, gear = worn(), spec = dualSpec() and specNow() or nil }
     for _, slot in ipairs(M.Slots()) do s.actions[slot] = VB.DescribeSlot(slot) or false end
     return s
 end
@@ -80,9 +97,15 @@ local function inBags(link)
     return same
 end
 
--- put a saved setup on; returns placed, cleared, pieces, missing (names)
-function M.Apply(set)
-    local placed, cleared, pieces, missing = 0, 0, 0, {}
+-- put a saved setup on; returns placed, cleared, pieces, missing (names), away
+-- away = { [slot] = { want = the setup's piece, had = what that slot held instead } } for the pieces that weren't in
+-- your bags (in the bank, mailed...): leaving the setup keeps them in it unless you changed that slot yourself (the
+-- user's PvP setup, 12-07: its PvP pieces were in the bank, and leaving PvP saved his PvE gear over them).
+-- keysOnly: the keys, not the gear (the recheck after a talent switch: Sol 12-07, gear you changed in those seconds
+-- was put back)
+function M.Apply(set, keysOnly)
+    local placed, cleared, pieces, missing, away = 0, 0, 0, {}, {}
+    local wornNow
     ClearCursor()
     -- only slots your keys use now: rebinding since the save must not land old buttons on other keys (Codex 11-27)
     local now = {}
@@ -103,7 +126,7 @@ function M.Apply(set)
         end
     end
     -- main hand before off hand (a new main hand can push the off hand off)
-    for _, slot in ipairs(GEAR) do
+    for _, slot in ipairs(keysOnly and {} or GEAR) do
         local link = set.gear and set.gear[slot]
         if link and GetInventoryItemLink("player", slot) ~= link then
             -- worn in another slot (rings, trinkets or weapons the other way round): swap the two, like dragging it
@@ -123,11 +146,13 @@ function M.Apply(set)
                 pieces = pieces + 1
             else
                 missing[#missing + 1] = link
+                wornNow = wornNow or worn()
+                away[slot] = { want = link, had = wornNow[slot] or false }
             end
         end
     end
     ClearCursor()
-    return placed, cleared, pieces, missing
+    return placed, cleared, pieces, missing, away
 end
 
 local function db()
@@ -186,27 +211,170 @@ function M.Migrate()
     for _, s in pairs(d.modeSets) do if type(s) == "table" then s.rot = nil end end
 end
 
+-- the talent swap under way: { want, token, started, done }. M.busy covers it until keys and gear are on, so no
+-- switch saves a half-done setup meanwhile (the switch is read again when it's over).
+local wait
+local sw = CreateFrame("Frame")
+local function endWait(ok)
+    local w = wait
+    if not w then return end
+    wait = nil
+    sw:UnregisterAllEvents()
+    w.done(ok or specNow() == w.want)
+end
+sw:SetScript("OnEvent", function(_, event, unit, _, spellID)
+    if not wait then return end
+    if event == "ACTIVE_TALENT_GROUP_CHANGED" then
+        if specNow() == wait.want then endWait(true) end
+    elseif unit == "player" and SPEC_CAST[spellID] then
+        if event == "UNIT_SPELLCAST_START" then
+            wait.started = true
+        elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+            endWait(false)
+        end
+    end
+end)
+
+local function swapSpec(want, done)
+    local token = {}
+    wait = { want = want, token = token, done = done }
+    for _, e in ipairs({ "ACTIVE_TALENT_GROUP_CHANGED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED",
+        "UNIT_SPELLCAST_FAILED" }) do sw:RegisterEvent(e) end
+    C_SpecializationInfo.SetActiveSpecGroup(want)
+    -- never started (the game said no): 3 sec; started but no change came: 12 sec (the cast is 5)
+    C_Timer.After(3, function() if wait and wait.token == token and not wait.started then endWait(false) end end)
+    C_Timer.After(12, function() if wait and wait.token == token then endWait(false) end end)
+end
+
+local function putOn(target, set, note)
+    local placed, cleared, pieces, missing, away = M.Apply(set)
+    VoidBarsCharDB.away = next(away) and { key = target, slots = away } or nil
+    -- other pieces moved too: a swap can still change a slot whose piece is away (Sol 12-07: ring A in the bank for
+    -- slot 11, which held B, and B wanted in 12: 11 ends up holding 12's old ring). What the slot holds is read once
+    -- the moves are done; until then (had = nil) leaving keeps the setup's piece.
+    if next(away) and pieces > 0 then
+        for _, a in pairs(away) do a.had = nil end
+        C_Timer.After(1.5, function()
+            local cur = VoidBarsCharDB.away
+            if not (cur and cur.slots == away) then return end
+            local w = worn()
+            for slot, a in pairs(away) do if a.had == nil then a.had = w[slot] or false end end
+        end)
+    end
+    VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s%s."):format(label(target), placed, cleared,
+        pieces, #missing > 0 and (", not in your bags (they stay in the setup): " .. table.concat(missing, ", ")) or "",
+        note or ""))
+end
+
+-- For VoidSequencer (12-07): may an activity stand while the talents its rotation needs aren't on? Yes when its setup
+-- keeps talents of its own that switching to it activates: on the way in, during the cast, once they're on (before the
+-- spellbook catches up), and after a cast that failed (you're told to activate them). A change you make by hand while
+-- in it isn't one of those: key 1 drops to Dungeon then, as before. -> the spec number, or nil
+function M.TalentsFor(key)
+    local d = VoidBarsCharDB
+    local set = d and d.modeSets and d.modeSets[key]
+    if not (set and set.spec and dualSpec()) then return nil end
+    if d.modeCur ~= key or set.spec == specNow() or M.busy or (d.specMissed and d.specMissed.key == key) then
+        return set.spec
+    end
+    return nil
+end
+-- VoidSequencer's activity name ("dungeon" | "pvp" | "farm") -> "Primary" / "Secondary", or nil
+function VB.ActivityTalents(act)
+    local g = M.TalentsFor((act == "pvp" and "pvp") or (act == "farm" and "farm") or "pve")
+    return g and specName(g) or nil
+end
+
+-- A spec's own bars load a moment after its talents go on and land over the keys (12-07). After a switch, the setup's
+-- keys (not its gear) are checked again 3 sec later. Until then the setup is "settling": leaving it saves its own
+-- keys, not the late bars (Sol 12-07). `after` = sec before the first check (the bars still to come).
+local settling   -- { key, set, token }
+local function settle(target, set, spec, after)
+    local d = VoidBarsCharDB
+    local token = {}
+    settling = { key = target, set = set, token = token }
+    local function check(final)
+        if not (settling and settling.token == token) then return end
+        if M.busy or d.modeCur ~= target or d.modeSets[target] ~= set then settling = nil return end
+        VB:RunOutOfCombat("modeswap-recheck", function()
+            if not (settling and settling.token == token) then return end
+            if M.busy or d.modeCur ~= target or d.modeSets[target] ~= set then settling = nil return end
+            local placed, cleared = M.Apply(set, true)   -- keys only, only what differs; quiet unless it fixed something
+            if placed + cleared > 0 then
+                VB:Print(("%s setup: %d keys put back (your %s talents' own bars came in late)."):format(
+                    label(target), placed + cleared, specName(spec)))
+            end
+            if final then settling = nil end
+        end)
+    end
+    if after then C_Timer.After(after, check) end
+    C_Timer.After((after or 0) + 3, function() check(true) end)
+end
+
 -- save the setup you're leaving, put the other on (out of combat; called inside RunOutOfCombat)
 local function switchNow(d, target)
-    if not target or d.modeCur == target then return end
-    if d.modeCur then d.modeSets[d.modeCur] = M.Snapshot() end
+    if M.busy or not target or d.modeCur == target then return end
+    if d.modeCur then
+        local snap = M.Snapshot()
+        if settling and settling.key == d.modeCur and settling.set == d.modeSets[d.modeCur] then
+            snap.actions = settling.set.actions   -- its keys hadn't settled yet: what's on them now are the late bars
+        end
+        settling = nil
+        -- its talent swap failed and you haven't changed talents since: it keeps the spec it wanted, not the one that
+        -- happened to stay on (Sol 12-06: a pick mid-cast + an interrupt saved Dungeon's talents into PvP)
+        local miss = d.specMissed
+        if miss and miss.key == d.modeCur then snap.spec = miss.spec end
+        -- its pieces that weren't in your bags stay in it, where the slot still holds what it held instead
+        local away = d.away
+        if away and away.key == d.modeCur and type(away.slots) == "table" then
+            for slot, a in pairs(away.slots) do
+                if a.had == nil or (snap.gear[slot] or false) == (a.had or false) then snap.gear[slot] = a.want end
+            end
+        end
+        d.modeSets[d.modeCur] = snap
+    end
+    d.specMissed, d.away = nil, nil
     local set = d.modeSets[target]
     local was = d.modeCur
     d.modeCur = target
     if not set then
-        VB:Print(("%s setup: first time. Put your %s keys and gear on now; switching away saves them%s."):format(
-            label(target), label(target), was and (" and puts your " .. label(was) .. " setup on") or ""))
+        VB:Print(("%s setup: first time. Put your %s keys, gear%s on now; switching away saves them%s."):format(
+            label(target), label(target), dualSpec() and " and talents" or "",
+            was and (" and puts your " .. label(was) .. " setup on") or ""))
         return
     end
-    local placed, cleared, pieces, missing = M.Apply(set)
-    VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s."):format(label(target), placed, cleared,
-        pieces, #missing > 0 and (", not in your bags: " .. table.concat(missing, ", ")) or ""))
+    local want, have = dualSpec() and set.spec, specNow()
+    if not (want and have and want ~= have) then
+        -- a setup saved before talents were kept: the ones on when you leave it are kept from then on
+        putOn(target, set, (dualSpec() and not set.spec) and
+            ("; talents stay as they are (the ones on when you leave " .. label(target) .. " are kept for it)") or nil)
+        return
+    end
+    M.busy = true
+    VB:Print(("%s setup: activating your %s talents first (5 sec, stand still)."):format(label(target), specName(want)))
+    swapSpec(want, function(ok)
+        if not ok then d.specMissed = { key = target, spec = want } end
+        -- Each spec keeps its own action bars, and the game loads them a moment AFTER the switch (12-07: Cold Blood
+        -- came back on key 1 after VoidSequencer had taken it off): the keys go on once they've settled, and are
+        -- checked again a few seconds later in case the load came late.
+        local function finish()
+            -- a fight broke the cast: keys and gear go on when it ends
+            VB:RunOutOfCombat("modeswap-talents", function()
+                M.busy = nil
+                putOn(target, set, ok and (", " .. specName(want) .. " talents") or
+                    ("; your talents did NOT switch: activate your " .. specName(want) .. " talents yourself (talent window, N)"))
+                if ok then settle(target, set, want) end
+                M.Sync()   -- the switch was moved meanwhile
+            end)
+        end
+        if ok then C_Timer.After(1.5, finish) else finish() end   -- no new bars come when it failed
+    end)
 end
 
 -- VoidSequencer's activity was set (a pick, ST <-> AoE, the login push): put its setup on when it differs. In a fight
 -- it waits; the activity is read again when the fight ends, so picking and picking back inside one fight does nothing.
 function M.Sync()
-    if not VoidBarsCharDB then return end
+    if not VoidBarsCharDB or M.busy then return end   -- a talent swap is on: its end calls Sync again
     local want = seqSet()
     if not want then return end
     local d = db()
@@ -217,7 +385,22 @@ end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
-f:SetScript("OnEvent", function()
+f:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+f:SetScript("OnEvent", function(_, event)
+    -- talents changed (by hand, or a late swap): the setup on keeps whatever you have when you leave it
+    if event == "ACTIVE_TALENT_GROUP_CHANGED" then
+        local d = VoidBarsCharDB
+        if not d then return end
+        -- the cast failed and you activated the setup's talents yourself, as told: their bars load over its keys like
+        -- after our own switch, so its keys go back the same way (Sol 12-07)
+        local miss = d.specMissed
+        if miss and not M.busy and miss.key == d.modeCur and miss.spec == specNow() and d.modeSets then
+            local set = d.modeSets[miss.key]
+            if set then settle(miss.key, set, miss.spec, 1.5) end
+        end
+        d.specMissed = nil
+        return
+    end
     if VoidBarsCharDB then M.Migrate() end
     local api = _G.VoidSequencerAPI
     if not (api and api.OnModeChange) then return end

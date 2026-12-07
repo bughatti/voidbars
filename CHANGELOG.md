@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.6] — 2026-12-07
+
+- **Dungeon, PvP and Farming setups switch your talents too (dual spec).** Each setup now also keeps which talent spec was on when you left it, and switching to it activates that spec first (the game's 5-second cast: stand still), then puts its keys and gear on. Two setups can share one spec: a stealth spec for both PvP and Farming, with your best PvE gear in Farming. If the cast doesn't happen (you moved, a fight started), the keys and gear still go on and chat tells you to activate the talents yourself. Setups saved before this keep the talents you have on when you next leave them.
+- **Your keys stay right after a talent switch.** Each talent spec keeps its own action bars, and the game loads them a moment after the switch, over the keys VoidBars had just put on (a Dungeon setup could then be saved with your Primary spec's old bars). The keys now go on once those bars are in, and are checked again a few seconds later; anything the late bars changed is put back, and chat says so. Only the keys are checked again: gear you change in those seconds stays on, and switching away before the check saves the setup's own keys, not the late bars. The same happens when the cast didn't go through and you activate the talents yourself, as chat tells you to.
+- **Fixed: gear in your bank no longer drops out of a setup.** A piece that isn't in your bags when you switch (banked to make room while farming, say) can't go on, and leaving the setup then saved whatever you wore in its place. Now it stays part of the setup, and the switch says so ("not in your bags (they stay in the setup)"). If you change that slot yourself, your change is kept.
+
 ## [1.4.5] — 2026-12-06
 
 - **WoW Forever rogue: Dungeon, PvP and Farming setups.** With VoidSequencer, its switch now picks Dungeon, PvP or Farming, and each keeps its own keys 2-7, Shift 1-7 and gear: picking one saves the one you leave and puts the other on (out of combat). **What changed:** there's a third setup, Farming, next to Dungeon and PvP. Your Dungeon and PvP setups carry over as they are. Single Target / AoE still never swaps anything.
