@@ -117,7 +117,7 @@ local CLASS = {
         interrupt = { "Pummel" }, taunt = { "Taunt" },
         list = { "Impending Victory", "Victory Rush", "Storm Bolt", "Shockwave", "Charge", "Heroic Leap",
             "Rallying Cry", "Die by the Sword", "Enraged Regeneration", "Spell Reflection",
-            "Shield Wall", "Last Stand", "Intimidating Shout", "Intervene", "Berserker Rage",
+            "Shield Wall", "Last Stand", "Intimidating Shout", "Demoralizing Shout", "Intervene", "Berserker Rage",
             "Piercing Howl", "Hamstring" },
     },
 }

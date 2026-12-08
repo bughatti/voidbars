@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.4.7] — 2026-12-07
+
+- **WoW Forever warriors: Demoralizing Shout in the suggested keys.** Every top level-60 warrior tank keeps it up on packs and bosses; Suggest now puts it on one of your keys (VoidSequencer's new warrior rotations leave it off key 1).
+
 ## [1.4.6] — 2026-12-07
 
 - **Dungeon, PvP and Farming setups switch your talents too (dual spec).** Each setup now also keeps which talent spec was on when you left it, and switching to it activates that spec first (the game's 5-second cast: stand still), then puts its keys and gear on. Two setups can share one spec: a stealth spec for both PvP and Farming, with your best PvE gear in Farming. If the cast doesn't happen (you moved, a fight started), the keys and gear still go on and chat tells you to activate the talents yourself. Setups saved before this keep the talents you have on when you next leave them.
