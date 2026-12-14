@@ -256,6 +256,29 @@ local FOREVER_MUT_ROGUE = { "Feint", "Kidney Shot", "Evasion", "Vanish", "Blood 
     "Blind", "Expose Armor", "Rupture" }
 local FOREVER_MUT_STEALTH = { [2] = "Sap", [3] = "Kick", [4] = "Garrote", [5] = "Distract" }
 
+-- WoW Forever Rogue on VoidSequencer's Combat rotation (Dungeon with Blade Flurry known, no Mutilate / Hemorrhage; the
+-- user, 2026-12-13, swapping to "Combat (raids)" 16/35/0 on his daggers: "you have the build in sequencer and rotation
+-- and then bar design in voidbars?"). Key 1 casts Sinister Strike / Backstab, Eviscerate, Slice and Dice, Shank,
+-- Riposte, Ambush / Cheap Shot / Sinister Strike from Stealth, and Blade Flurry in AoE. MEASURED: what the Combat rogues in
+-- the validation logs pressed besides that (share of players): Sprint 90%, Stealth 77%, Evasion 66%, Adrenaline Rush
+-- 58%, Garrote 57% (stealth opener), Cold Blood 50%, Kidney Shot 40%, Vanish 39%, Distract 31%, Gouge 25%, Feint 25%,
+-- Sap 14%, Expose Armor 11%, Blood Fury (Orc) 10% of all, Blind 10%. The two damage cooldowns first (Adrenaline Rush,
+-- Cold Blood: bosses), then the rest by that share, Blood Fury after Vanish like the Mutilate set. Not trimmed (a key
+-- this list doesn't fill keeps what you put there). Stealth page: the Mutilate set's.
+local FOREVER_COMBAT_ROGUE = { "Adrenaline Rush", "Cold Blood", "Evasion", "Sprint", "Kidney Shot", "Vanish",
+    "Blood Fury", "Stealth", "Gouge", "Feint", "Blind", "Expose Armor" }
+-- The Combat set in PvP (the user, 2026-12-13: "i thought combat is going to be for dungeons/pvp"): the Sub PvP set's
+-- trimmed must-haves in the same order, so the keys don't move between the two PvP sets (Stealth 2, Kidney Shot 4,
+-- Vanish 5, Sprint 6, Evasion 7, Gouge / Blind on Shift-1/2), then the Combat cooldowns key 1's PvP rotation doesn't
+-- cast (Adrenaline Rush, Cold Blood) on Shift-3/4. Its PvP rotation casts Blood Fury, so that stays off. Trimmed and the
+-- same stealth page (Sap 2, Kick 3) as the Sub PvP set; Feint / Expose Armor / traps come off (FOREVER_SUB_OFF).
+-- Blade Flurry last (the user, 2026-12-14: "does combat/pvp talent tree have aoe stuff"): in PvP it had no key at all
+-- (live tooltip: +20% attack speed and every swing hits a second target, 15 s, 2 min). VoidSequencer 1.4.9 casts it on
+-- key 1 in PvP AoE (the switch's ST / AoE flip), so it's in RotationSpells and stays off the bars like Dungeon's; this
+-- entry gives it a key only when key 1 doesn't cast it (an older VoidSequencer).
+local FOREVER_COMBAT_PVP = { "Stealth", "Kidney Shot", "Vanish", "Sprint", "Evasion", "Gouge", "Blind",
+    "Adrenaline Rush", "Cold Blood", "Blade Flurry" }
+
 local FOREVER_OFF_KEYS ={ ["Righteous Fury"] = true, ["Cleanse"] = true, ["Purify"] = true }
 local KEEP_BLESSINGS = { ["Blessing of Protection"] = true, ["Blessing of Freedom"] = true, ["Blessing of Sacrifice"] = true }
 local function OffKeys(id, name, class)
@@ -588,15 +611,22 @@ function VB:BuildSuggestion(fresh)
     local act = IS_FOREVER and class == "ROGUE" and SeqActive() and SeqActivity() or nil
     local subRogue = act == "pvp" and KnownID("Hemorrhage") ~= nil
     if subRogue then def = { interrupt = def.interrupt, list = FOREVER_SUB_ROGUE, ordered = true } end
+    -- PvP on the Combat set (Blade Flurry, no Hemorrhage): the same trimmed PvP keys plus its two cooldowns
+    local combatPvp = act == "pvp" and not subRogue and KnownID("Blade Flurry") ~= nil
+    if combatPvp then def = { interrupt = def.interrupt, list = FOREVER_COMBAT_PVP, ordered = true } end
     -- Farming: its own list and stealth page (trimmed like the PvP set)
     local farmRogue = act == "farm"
     if farmRogue then def = { interrupt = def.interrupt, list = FOREVER_FARM_ROGUE, ordered = true } end
     -- Dungeon with the Mutilate set: its own ordered list and stealth openers, but nothing emptied
     local mutRogue = act == "dungeon" and KnownID("Mutilate") ~= nil
     if mutRogue then def = { interrupt = def.interrupt, list = FOREVER_MUT_ROGUE, ordered = true } end
-    local trimmed = subRogue or farmRogue
-    local stealthMap = (farmRogue and FOREVER_FARM_STEALTH) or (mutRogue and FOREVER_MUT_STEALTH) or FOREVER_SUB_STEALTH
-    local stealthPage = trimmed or mutRogue
+    -- Dungeon with the Combat set (Blade Flurry, no Mutilate / Hemorrhage): its own ordered list, like the Mutilate one
+    local combatRogue = act == "dungeon" and not mutRogue and KnownID("Hemorrhage") == nil and KnownID("Blade Flurry") ~= nil
+    if combatRogue then def = { interrupt = def.interrupt, list = FOREVER_COMBAT_ROGUE, ordered = true } end
+    local trimmed = subRogue or farmRogue or combatPvp
+    local stealthMap = (farmRogue and FOREVER_FARM_STEALTH) or ((mutRogue or combatRogue) and FOREVER_MUT_STEALTH)
+        or FOREVER_SUB_STEALTH
+    local stealthPage = trimmed or mutRogue or combatRogue
     local skip = RotationSpells()
     local seq = SeqActive()
     local fixed = seq and FIXED[SpecID()]
@@ -875,7 +905,8 @@ function VB:SuggestLeftovers(plan)
                 local _, cls = UnitClass("player")
                 local nm = c and C_Spell.GetSpellName(c)
                 local act = IS_FOREVER and cls == "ROGUE" and SeqActive() and SeqActivity() or nil
-                local subPvp = (act == "pvp" and KnownID("Hemorrhage") ~= nil) or act == "farm"
+                local subPvp = (act == "pvp" and (KnownID("Hemorrhage") ~= nil or KnownID("Blade Flurry") ~= nil))
+                    or act == "farm"
                 if (c and (planned[c] or smartSpell[c]))
                     or (subPvp and nm and FOREVER_SUB_OFF[nm])   -- the PvP set: group / dungeon tools come off
                     or (c and IS_FOREVER and VB.IsTracking(C_Spell.GetSpellName(c)))
@@ -900,12 +931,17 @@ end
 
 -- Preview text for the confirm popup.
 function VB:SuggestionText()
-    local plan, extra, _, damage = self:BuildSuggestion()
+    local plan, extra, skip, damage = self:BuildSuggestion()
     local leftovers = self:SuggestLeftovers(plan)
     local lines = {}
     for _, p in ipairs(plan) do
         local what = p.name
-        if not what and p.clear then
+        local onKey = SpellAt(p.slot)
+        if not what and onKey and skip and skip[onKey] then
+            -- Apply takes VoidSequencer's spells off every bar (step 3), so it doesn't stay (2026-12-13: the preview
+            -- said "keeps Blade Flurry" on Shift-7; key 1 casts it in AoE and Apply emptied the key)
+            what = "|cff888888(" .. (ActionWords(p.slot) or "?") .. " comes off: key 1 casts it)|r"
+        elseif not what and p.clear then
             local now = ActionWords(p.slot)
             what = now and ("|cff888888(" .. now .. " comes off: left empty)|r") or "|cff888888(empty)|r"
         elseif not what then

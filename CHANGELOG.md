@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.8] — 2026-12-14
+
+- **WoW Forever rogue on Combat: suggested keys for Dungeon and PvP.** Dungeon gets the cooldowns and utility level-60 Combat rogues press most (Adrenaline Rush, Cold Blood, Evasion, Sprint, Kidney Shot, Vanish, Blood Fury, Stealth, Gouge, Feint, Blind, Expose Armor) and the Mutilate set's stealth openers. PvP keeps the Subtlety PvP keys in the same places, then Adrenaline Rush, Cold Blood and Blade Flurry. Blade Flurry stays off your bars while key 1 casts it (VoidSequencer's AoE, in Dungeon and PvP).
+- **The suggested-layout preview now matches what Apply does** for a spell key 1 already casts. It said "keeps Blade Flurry" on a key that Apply then emptied; it now says the spell comes off because key 1 casts it.
+
 ## [1.4.7] — 2026-12-07
 
 - **WoW Forever warriors: Demoralizing Shout in the suggested keys.** Every top level-60 warrior tank keeps it up on packs and bosses; Suggest now puts it on one of your keys (VoidSequencer's new warrior rotations leave it off key 1).
