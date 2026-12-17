@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.9] — 2026-12-17
+
+- **Raid setup.** A fourth setup beside Dungeon, PvP and Farming, picked from VoidSequencer's menu: its own keys, gear and talents. The first time you pick it with dual spec, it switches to the talent spec none of your other setups use; then you put your raid keys and gear on, and switching away saves them.
+- **WoW Forever druid: suggested keys.** Shred, Prowl, the self heals, Barkskin, Bash, Frenzied Regeneration, Dash, Feral Charge, Ravage and Tiger's Fury, then roots, Innervate, Growl and Rebirth. With the Restoration talents (Swiftmend or Wild Growth), the heals and healer cooldowns come first.
+- **WoW Forever shaman: suggested keys.** Lightning Bolt (for Maelstrom Weapon procs), the heals, Magma Totem, the party totems, Totemic Call and Call of the Elements, then Frost Shock, Purge and the utility totems, in the order the shamans in our WoW Forever logs press them. With the Restoration talents (Riptide), the heals and healer cooldowns come first.
+- **WoW Forever mage: suggested keys.** Frost Nova, Blink, Cone of Cold, Arcane Explosion, Blizzard, Ice Lance and the wand first, then the defensives and cooldowns. Buffs, conjures and portals stay off the combat keys.
+- **Riding gear no longer swaps in battlegrounds and arenas.** Mounting there keeps your PvP pieces on. Anywhere else it works as before, and the "Riding gear when mounted" switch in Options still turns it off everywhere.
+
 ## [1.4.8] — 2026-12-14
 
 - **WoW Forever rogue on Combat: suggested keys for Dungeon and PvP.** Dungeon gets the cooldowns and utility level-60 Combat rogues press most (Adrenaline Rush, Cold Blood, Evasion, Sprint, Kidney Shot, Vanish, Blood Fury, Stealth, Gouge, Feint, Blind, Expose Armor) and the Mutilate set's stealth openers. PvP keeps the Subtlety PvP keys in the same places, then Adrenaline Rush, Cold Blood and Blade Flurry. Blade Flurry stays off your bars while key 1 casts it (VoidSequencer's AoE, in Dungeon and PvP).

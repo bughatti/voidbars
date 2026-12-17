@@ -150,7 +150,46 @@ local FOREVER_LIST = {
     PALADIN = { "Exorcism", "Hammer of Wrath", "Templar's Bulwark", "Divine Protection", "Lay on Hands", "Holy Light",
         "Flash of Light", "Hammer of Justice", "Repentance", "Blessing of Protection", "Divine Shield",
         "Blessing of Sacrifice", "Blessing of Freedom", "Seal of Wisdom", "Turn Undead", "Divine Intervention" },
+    -- WoW Forever mage (2026-12-15, the user's Troll mage for leveling and AoE gold farming). What the 2,243 mages in our
+    -- Forever combat logs pressed besides key 1's spells, most-used first: Frost Nova (50-75% of them), Blink, Cone of
+    -- Cold / Arcane Explosion (key 1's in Dungeon AoE: they only get a key in Farming, where key 1 is Blizzard), Blizzard
+    -- (your key in Dungeon, aimed by you), Ice Lance (on a Frozen target), the wand, then the defensives and cooldowns.
+    -- Buffs, conjures and portals stay off the combat keys (long buffs rule above).
+    MAGE = { "Frost Nova", "Blink", "Cone of Cold", "Arcane Explosion", "Blizzard", "Ice Lance", "Shoot", "Mana Shield",
+        "Ice Block", "Evocation", "Cold Snap", "Polymorph", "Presence of Mind", "Arcane Power", "Pyroblast", "Frost Ward",
+        "Fire Ward" },
+    -- WoW Forever shaman (2026-12-17, the user's dual-box Enhancement shaman). What the 1,310 shamans in our Forever combat
+    -- logs (and the level-60 dungeon runs in the validation data) pressed besides key 1's Stormstrike / Shocks / Fire Nova
+    -- / Searing Totem, most-used first: Lightning Bolt (on Maelstrom Weapon procs, 1.5-3 a minute at 50+), the quick
+    -- heal, Magma Totem (packs, 1.3/min at 50-59), the party totems (Windfury, Strength of Earth), Totemic Call (moves your
+    -- totems to you: 30 s cooldown), Call of the Elements (drops your Totem Bar set), Frost Shock, Purge, Grounding /
+    -- Tremor / Earthbind, then the healer's spells. Lightning / Water Shield and weapon imbues are 10-minute+ buffs: off
+    -- the combat keys (long buffs rule above).
+    SHAMAN = { "Lightning Bolt", "Lesser Healing Wave", "Healing Wave", "Magma Totem", "Windfury Totem",
+        "Strength of Earth Totem", "Totemic Call", "Call of the Elements", "Frost Shock", "Purge", "Grounding Totem",
+        "Tremor Totem", "Earthbind Totem", "Healing Stream Totem", "Mana Spring Totem", "Chain Heal", "Riptide",
+        "Nature's Swiftness", "Mana Tide Totem", "Totemic Recall", "Stoneclaw Totem" },
+    -- WoW Forever druid (2026-12-17, the user's dual-box Feral druid). What the druids in our Forever combat logs pressed
+    -- besides key 1's Claw / Rake / Rip / Ferocious Bite / Faerie Fire / Shifting Power (and, in Bear, Maul / Swipe):
+    -- Shred and Ravage (from behind: a failed cast would end key 1's press), Prowl, the self heals, Barkskin, Bash,
+    -- Frenzied Regeneration, Dash, Feral Charge, Tiger's Fury, roots, Innervate, Growl, Rebirth. The forms live on the
+    -- stance bar; Mark of the Wild / Thorns are long buffs (off the combat keys).
+    DRUID = { "Shred", "Prowl", "Rejuvenation", "Regrowth", "Barkskin", "Bash", "Frenzied Regeneration", "Dash",
+        "Feral Charge", "Ravage", "Tiger's Fury", "Entangling Roots", "Nature's Grasp", "Healing Touch", "Innervate",
+        "Growl", "Rebirth", "Hurricane" },
 }
+-- the druid on the Restoration build (Swiftmend or Wild Growth known): the heals first (validation data, level-60
+-- Restoration druids), then the cooldowns, cleanses and the rest
+local FOREVER_RESTO_DRUID = { "Rejuvenation", "Regrowth", "Wild Growth", "Swiftmend", "Healing Touch", "Nature's Swiftness",
+    "Innervate", "Tranquility", "Barkskin", "Abolish Poison", "Remove Curse", "Rebirth", "Entangling Roots",
+    "Nature's Grasp", "Moonfire", "Insect Swarm", "Prowl", "Dash" }
+-- the shaman on the Restoration build (Riptide known): what the level-60 Restoration shamans pressed most, heals first
+-- (validation data, dungeons: Chain Heal, Healing Wave, Lesser Healing Wave, Riptide ~1-1.3 a minute each), then the
+-- cooldowns, the mana and party totems, the rest
+local FOREVER_RESTO_SHAMAN = { "Lesser Healing Wave", "Healing Wave", "Chain Heal", "Riptide", "Nature's Swiftness",
+    "Mana Tide Totem", "Healing Stream Totem", "Mana Spring Totem", "Windfury Totem", "Strength of Earth Totem",
+    "Totemic Call", "Call of the Elements", "Purge", "Tremor Totem", "Grounding Totem", "Earthbind Totem", "Lightning Bolt",
+    "Magma Totem", "Frost Shock", "Totemic Recall", "Stoneclaw Totem" }
 
 -- WoW Forever Rogue on the Subtlety daggers set (Hemorrhage known; the user, 2026-11-27: "build the forever sub list
 -- for suggest"). Measured: the 32 level-60 Sub rogues in our battleground combat logs, what they cast by hand (key 1
@@ -234,7 +273,7 @@ local function EvasionMacro(ownKeys)
 end
 VB.EvasionMacro = EvasionMacro
 
--- VoidSequencer's activity: "dungeon", "pvp" or "farm" (its 1.4.x: dungeon / pvp only); nil without it
+-- VoidSequencer's activity: "dungeon", "raid", "pvp" or "farm" (its 1.4.x: dungeon / pvp only); nil without it
 local function SeqActivity()
     local api = _G.VoidSequencerAPI
     if not api then return nil end
@@ -603,6 +642,10 @@ function VB:BuildSuggestion(fresh)
     local def = CLASS[class] or { list = {} }
     if IS_FOREVER and FOREVER_LIST[class] then
         def = { interrupt = def.interrupt, taunt = def.taunt, list = FOREVER_LIST[class] }
+        -- the shaman's Restoration talents (Riptide known): the heals first, or they fall past the 12 keys
+        -- (Codex Sol 12-17)
+        if class == "SHAMAN" and KnownID("Riptide") ~= nil then def.list = FOREVER_RESTO_SHAMAN end
+        if class == "DRUID" and (KnownID("Swiftmend") ~= nil or KnownID("Wild Growth") ~= nil) then def.list = FOREVER_RESTO_DRUID end
     end
     -- WoW Forever rogue: the list follows VoidSequencer's activity (Dungeon / PvP / Farming) and talent set.
     -- PvP on the Subtlety daggers set: the measured list, in its own order, plus the stealth page, only while key 1
@@ -618,10 +661,12 @@ function VB:BuildSuggestion(fresh)
     local farmRogue = act == "farm"
     if farmRogue then def = { interrupt = def.interrupt, list = FOREVER_FARM_ROGUE, ordered = true } end
     -- Dungeon with the Mutilate set: its own ordered list and stealth openers, but nothing emptied
-    local mutRogue = act == "dungeon" and KnownID("Mutilate") ~= nil
+    -- Raid (VoidSequencer 1.4.10) runs the Dungeon rotation of your talents: the same keys
+    local pveAct = act == "dungeon" or act == "raid"
+    local mutRogue = pveAct and KnownID("Mutilate") ~= nil
     if mutRogue then def = { interrupt = def.interrupt, list = FOREVER_MUT_ROGUE, ordered = true } end
     -- Dungeon with the Combat set (Blade Flurry, no Mutilate / Hemorrhage): its own ordered list, like the Mutilate one
-    local combatRogue = act == "dungeon" and not mutRogue and KnownID("Hemorrhage") == nil and KnownID("Blade Flurry") ~= nil
+    local combatRogue = pveAct and not mutRogue and KnownID("Hemorrhage") == nil and KnownID("Blade Flurry") ~= nil
     if combatRogue then def = { interrupt = def.interrupt, list = FOREVER_COMBAT_ROGUE, ordered = true } end
     local trimmed = subRogue or farmRogue or combatPvp
     local stealthMap = (farmRogue and FOREVER_FARM_STEALTH) or ((mutRogue or combatRogue) and FOREVER_MUT_STEALTH)

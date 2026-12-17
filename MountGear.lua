@@ -250,6 +250,10 @@ function M:Tick()
     if not VoidBarsCharDB then return end
     if VoidBarsCharDB._dbgMount then VoidBarsCharDB._dbgMount, VoidBarsCharDB._dbgMountOn = nil, nil end   -- 11-22 debug log
     local on = VB:Get("mountGear") ~= false
+    -- never in a battleground or arena (the user, 12-15: "we need to disable the riding speed swap in bgs"): your PvP
+    -- pieces stay on. Pieces already swapped before you went in still go back (same as turning it off while riding).
+    local _, where = IsInInstance()
+    if where == "pvp" or where == "arena" then on = false end
     local mounted = onGroundMount()
     if mounted ~= wasMounted then
         wasMounted = mounted

@@ -4,7 +4,10 @@
 -- the idea of dungeon, pvp and farming with the ability in dungeon to switch between st and aoe, i just need it
 -- clean, not confusing").
 --
--- One setup per activity, per character: "pve" (Dungeon: its Single Target and AoE alike), "pvp", "farm". Each holds:
+-- One setup per activity, per character: "pve" (Dungeon: its Single Target and AoE alike), "raid", "pvp", "farm".
+-- Raid (the user, 2026-12-14: "my primary talents is for sub for raid, we dont have a button for it and it needs to
+-- switch talents and bars"): the first time you pick it, the talent spec none of your other setups uses goes on.
+-- Each holds:
 --   actions  what sits behind keys 2-7 and Shift 1-7: every page those keys can show (keys 2-7 on the main bar also
 --            flip to the stealth / form pages), read from your bindings, so it follows wherever you bound them
 --   gear     every worn piece but shirt and tabard (an empty slot is left as it is, never stripped)
@@ -160,7 +163,9 @@ local function db()
     return VoidBarsCharDB
 end
 
-M.LABEL = { pve = "Dungeon", pvp = "PvP", farm = "Farming" }
+M.LABEL = { pve = "Dungeon", raid = "Raid", pvp = "PvP", farm = "Farming" }
+-- VoidSequencer offers its Raid activity only when this is set (an older VoidBars would treat Raid as Dungeon)
+VB.RAID_SETUP = true
 local function label(key) return M.LABEL[key] or key end
 M.Label = label
 
@@ -170,7 +175,7 @@ local function seqSet()
     if not api then return nil end
     if api.Activity then
         local a = api.Activity()
-        return (a == "pvp" and "pvp") or (a == "farm" and "farm") or "pve"
+        return (a == "pvp" and "pvp") or (a == "farm" and "farm") or (a == "raid" and "raid") or "pve"
     end
     if api.IsPvpMode then return api.IsPvpMode() and "pvp" or "pve" end
     return nil
@@ -279,10 +284,16 @@ function M.TalentsFor(key)
     end
     return nil
 end
--- VoidSequencer's activity name ("dungeon" | "pvp" | "farm") -> "Primary" / "Secondary", or nil
+-- VoidSequencer's activity name ("dungeon" | "raid" | "pvp" | "farm") -> "Primary" / "Secondary", or nil
 function VB.ActivityTalents(act)
-    local g = M.TalentsFor((act == "pvp" and "pvp") or (act == "farm" and "farm") or "pve")
+    local g = M.TalentsFor((act == "pvp" and "pvp") or (act == "farm" and "farm") or (act == "raid" and "raid") or "pve")
     return g and specName(g) or nil
+end
+-- whether those talents are the ones on right now (then nothing is "activated" by picking it: 12-14, the menu said
+-- "activates your Secondary talents" for Farming while Secondary was on)
+function VB.ActivityTalentsOn(act)
+    local g = M.TalentsFor((act == "pvp" and "pvp") or (act == "farm" and "farm") or (act == "raid" and "raid") or "pve")
+    return g ~= nil and g == specNow()
 end
 
 -- A spec's own bars load a moment after its talents go on and land over the keys (12-07). After a switch, the setup's
@@ -309,6 +320,19 @@ local function settle(target, set, spec, after)
     end
     if after then C_Timer.After(after, check) end
     C_Timer.After((after or 0) + 3, function() check(true) end)
+end
+
+-- With dual spec: the spec no setup but target keeps (and that isn't on now), when exactly one is in use; else nil
+function M.UnusedSpec(d, target)
+    if not dualSpec() then return nil end
+    local used = {}
+    for k, s in pairs(d.modeSets or {}) do
+        if k ~= target and type(s) == "table" and s.spec then used[s.spec] = true end
+    end
+    local free
+    if used[1] and not used[2] then free = 2 elseif used[2] and not used[1] then free = 1 end
+    if free and free ~= specNow() then return free end
+    return nil
 end
 
 -- save the setup you're leaving, put the other on (out of combat; called inside RunOutOfCombat)
@@ -338,6 +362,34 @@ local function switchNow(d, target)
     local was = d.modeCur
     d.modeCur = target
     if not set then
+        -- Raid, the first time: the talent spec none of your other setups uses (Vede: Dungeon, PvP and Farming all on
+        -- Secondary, Primary = his raid talents). Then you set its keys and gear, and leaving saves them.
+        local other = target == "raid" and M.UnusedSpec(d, target)
+        if other then
+            M.busy = true
+            VB:Print(("%s setup: first time. Activating your %s talents, the ones none of your other setups use (5 sec, stand still)."):format(
+                label(target), specName(other)))
+            swapSpec(other, function(ok)
+                if not ok then d.specMissed = { key = target, spec = other } end
+                local function finish()
+                    VB:RunOutOfCombat("modeswap-talents", function()
+                        M.busy = nil
+                        if ok then
+                            VB:Print(("%s setup: your %s talents are on. Put your %s keys and gear on now; switching away saves them%s."):format(
+                                label(target), specName(other), label(target), was and (" and puts your " .. label(was) .. " setup on") or ""))
+                        else
+                            VB:Print(("%s setup: your talents did NOT switch: activate your %s talents yourself (talent window, N), then set your %s keys and gear."):format(
+                                label(target), specName(other), label(target)))
+                        end
+                        M.Sync()   -- the switch was moved meanwhile
+                    end)
+                end
+                -- the spec's own bars load a moment after the switch: busy until then, so a pick made during the cast
+                -- can't save the old talents' keys as Raid's (Sol review)
+                if ok then C_Timer.After(1.5, finish) else finish() end
+            end)
+            return
+        end
         VB:Print(("%s setup: first time. Put your %s keys, gear%s on now; switching away saves them%s."):format(
             label(target), label(target), dualSpec() and " and talents" or "",
             was and (" and puts your " .. label(was) .. " setup on") or ""))

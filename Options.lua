@@ -208,7 +208,7 @@ function VB:BuildOptions()
     BarSlider("pvp", "size", "PvP button size", 36, 20, 64, 1)
     BarSlider("pvp", "cols", "PvP buttons per row", 12, 1, 12, 1)
     Check("mountGear", "Riding gear when mounted",
-        "When you mount, your mount-speed gear goes on (Carrot on a Stick, Riding Skill gloves, Mithril Spurs boots, anything that says mount speed, plus what you add below); when you get down, your own pieces go back. Knocked off into a fight: they go back when combat ends.")
+        "When you mount, your mount-speed gear goes on (Carrot on a Stick, Riding Skill gloves, Mithril Spurs boots, anything that says mount speed, plus what you add below); when you get down, your own pieces go back. Knocked off into a fight: they go back when combat ends. Never in battlegrounds or arenas.")
     Button("Riding gear", "Add", function()
         if VB.MountGear then VB.MountGear:AddCursor() end
     end, "Pick up a piece of gear (bags or character window), then click Add: it goes on whenever you mount.")
