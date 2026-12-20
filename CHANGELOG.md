@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 — 2026-12-20
+
+- **New: the Reminder bar.** Drop on it whatever you need to keep up: flasks, elixirs, food, poisons, sharpening stones, buff spells. Each button shows how long it still lasts and how many you carry, and glows softly from 5 minutes left (you set the minutes in the options). In a dungeon or raid, one you lost by dying glows too. Click to use it again; a poison or stone goes on your main hand, right-click puts it on the off hand. Nothing is suggested: it holds only what you drop on it. Any food on it shows your Well Fed time; right-click the + to add Well Fed by itself (a click eats your best food), another buff that's on you, or to take something off. Poisons and stones are recognized when they're already on your weapons; the odd one the game's data doesn't list shows its time after you've used it once. It starts on the right, level with your Consumables bar; drag its + square to move it, and it stays exactly where you put it. Something you drop on it in a fight shows when the fight ends.
+- **Moving VoidSequencer's switch no longer drags the PvP bar along.** Once you move the switch, the PvP bar keeps its own spot right above the 1-7 keys, wherever the switch goes. A PvP bar lying on top of another bar goes back to that spot by itself.
+
 ## [1.4.9] — 2026-12-17
 
 - **Raid setup.** A fourth setup beside Dungeon, PvP and Farming, picked from VoidSequencer's menu: its own keys, gear and talents. The first time you pick it with dual spec, it switches to the talent spec none of your other setups use; then you put your raid keys and gear on, and switching away saves them.

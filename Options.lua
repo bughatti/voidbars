@@ -173,6 +173,11 @@ function VB:BuildOptions()
     BarCheck("consumables", "fade", "Fade the Consumables bar out of combat", nil, false)
     BarSlider("consumables", "size", "Consumables button size", 36, 20, 64, 1)
     BarSlider("consumables", "cols", "Consumables buttons per row", 12, 1, 12, 1)
+    BarCheck("reminder", "enabled", "Show the Reminder bar",
+        "What you need to keep up: drop your own flasks, elixirs, food, poisons, stones or buff spells on it. Each shows how long it still lasts and glows softly when it's about to run out. Click to use it again; a poison or stone goes on your main hand, right-click for the off hand. Drag its + square to move it.", true)
+    BarSlider("reminder", "glowMin", "Reminder: glow when this many minutes are left", 5, 1, 30, 1)
+    BarSlider("reminder", "size", "Reminder button size", 36, 20, 64, 1)
+    BarSlider("reminder", "cols", "Reminder buttons per row", 12, 1, 12, 1)
     BarCheck("pets", "enabled", "Show the Pets bar",
         "Pet classes: hunter Call Pet for each stable slot with a pet, Revive / Mend / Dismiss Pet; warlock demon summons; Frost mage Water Elemental. Separate from Blizzard's pet bar (your pet's own abilities). Shift+right-click hides a button.", true)
     BarCheck("pets", "fade", "Fade the Pets bar out of combat", nil, false)

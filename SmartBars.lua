@@ -31,7 +31,7 @@ local HEALTHSTONES = { [5512] = true, [224464] = true }
 
 -- eat / drink go last: a bar holds 12 buttons, so with every job stocked it's plain food
 -- that drops off, never a raid flask or rune.
-local JOB_ORDER = { "buff", "healthstone", "health", "bandage", "mana", "combat", "flask", "food", "feast", "recover", "oil", "rune", "vantus", "eat", "drink" }
+local JOB_ORDER = { "buff", "healthstone", "health", "bandage", "mana", "combat", "energy", "flask", "food", "feast", "recover", "oil", "rune", "vantus", "eat", "drink" }
 
 -- Class GROUP buffs: cast before the pull / after a wipe, out of combat, so they sit with
 -- the consumables (the player, 2026-10-27: "the druid has a buff... shouldn't it be on the
@@ -135,8 +135,11 @@ local function Classify(itemID)
         if txt:find("restores? [%d,%.]+ mana") then return "mana" end
         -- combat potions are identified positively (primary stat / damage);
         -- invisibility, water-breathing and other utility potions get no button
+        -- WoW Forever: Frenzy potions (energy / rage users' raid potion; the user, 2026-12-11: "how do i get
+        -- thistle tea, frenzy on the same bar as the major healing")
         if txt:find("strength") or txt:find("agility") or txt:find("intellect")
-            or txt:find("primary stat") or txt:find("damage") then
+            or txt:find("primary stat") or txt:find("damage") or txt:find("attack power") or txt:find("haste")
+            or txt:find("attack speed") or txt:find("[%d,%.]+ energy") or txt:find("[%d,%.]+ rage") then
             return "combat"
         end
         return nil
@@ -172,6 +175,14 @@ local function Classify(itemID)
             or lname:find("sharpening") or UseText(itemID):find("your weapon") then
             return "oil"
         end
+    end
+    -- energy / rage right now that isn't a potion (Thistle Tea: "Instantly restores 100 energy"), so it has its
+    -- own cooldown and its own button next to the combat potion (the user, 2026-12-11)
+    if subID ~= SUB.Fooddrink and subID ~= SUB.Bandage then
+        -- (a tooltip not loaded yet is no reason to retry: this runs for every other consumable, and the next bag
+        -- change rebuilds anyway)
+        local txt = UseText(itemID)
+        if txt:find("restores? [%d,%.]+ energy") or txt:find("restores? [%d,%.]+ rage") then return "energy" end
     end
     return nil
 end
@@ -256,6 +267,9 @@ local function JobWanted(job)
     -- packs (the player, 2026-10-30: "i am not going to constantly use harandar celebration to heal")
     if job == "mana" or job == "drink" then   -- only for characters with a mana pool
         return (UnitPowerMax("player", Enum.PowerType.Mana) or 0) > 0
+    end
+    if job == "energy" then   -- energy or rage users only
+        return (UnitPowerMax("player", Enum.PowerType.Energy) or 0) > 0 or (UnitPowerMax("player", Enum.PowerType.Rage) or 0) > 0
     end
     if job == "vantus" then
         local inInst, instType = IsInInstance()
@@ -1123,6 +1137,10 @@ function VB:AddCursorTo(barKey, label)
         self:Print(("the %s bar takes mounts, toys, items, spells and macros."):format(label or barKey))
         return
     end
+    if barKey == "reminder" and e.kind ~= "item" and e.kind ~= "spell" then
+        self:Print("the reminder bar takes items and spells: what you need to keep up.")
+        return
+    end
     local key = EntryKey(e)
     -- An automatic entry (e.g. the Hearthstone) is never copied into your list:
     -- if it was hidden, dragging it back just un-hides it; if it's showing, nothing to do.
@@ -1141,6 +1159,9 @@ function VB:AddCursorTo(barKey, label)
         if EntryKey(x) == key then return end
     end
     list[#list + 1] = e
+    if InCombatLockdown() then
+        self:Print(("got it. It shows on the %s bar when the fight ends (the game's rule)."):format(label or barKey))
+    end
     self:RebuildSmartBars()
 end
 
@@ -1259,23 +1280,28 @@ function Smart:UpdateVisual()
             self.icon:SetVertexColor(1, 1, 1)
             self.cooldown:Clear()
         end
+    elseif e.kind == "buff" then
+        self.icon:SetTexture(e.icon or (e.spell and C_Spell.GetSpellTexture(e.spell)))
+        self.icon:SetVertexColor(1, 1, 1)
+        self.cooldown:Clear()
     elseif e.kind == "house" then
         self.icon:SetTexture(HOUSE_ICON)
         self.icon:SetVertexColor(1, 1, 1)
         self.cooldown:Clear()
     end
+    if self.vbReminder then VB:PaintReminder(self) end
 end
 
 -- Secure attributes for an entry (out of combat only).
 function Smart:Assign(e)
     self.entry = e
     for _, a in ipairs({ "item", "toy", "spell", "macro", "macrotext", "house-neighborhood-guid", "house-guid", "house-plot-id",
-        "type2", "macrotext2" }) do
+        "type2", "macrotext2", "target-slot1", "target-slot2" }) do
         self:SetAttribute(a, nil)
     end
     -- the "+" square and a food you don't carry (Forever's plain-food spot) use nothing: the click routes
     -- to a vendor instead (PostClick)
-    if not e or e.kind == "drop" or e.missing then
+    if not e or e.kind == "drop" or e.missing or (e.kind == "buff" and not e.use) then
         self:SetAttribute("type", nil)
         if e then self:UpdateVisual() end
         return
@@ -1308,11 +1334,18 @@ function Smart:Assign(e)
     elseif e.kind == "item" then
         self:SetAttribute("type", "item")
         self:SetAttribute("item", "item:" .. e.id)
+        if e.weaponItem then   -- Reminder: a poison / stone goes on the main hand, right-click on the off hand
+            self:SetAttribute("target-slot1", 16)
+            self:SetAttribute("target-slot2", 17)
+        end
         if e.back and e.backSlot then
             -- a worn on-use piece: right-click puts the old one back (Shift+right-click still removes)
             self:SetAttribute("type2", "macro")
             self:SetAttribute("macrotext2", EquipText(e.backSlot, e.backStr or ("item:" .. e.back)))
         end
+    elseif e.kind == "buff" then   -- Reminder: Well Fed eats your best food
+        self:SetAttribute("type", "item")
+        self:SetAttribute("item", "item:" .. e.use)
     elseif e.kind == "toy" then
         self:SetAttribute("type", "toy")
         self:SetAttribute("toy", e.id)
@@ -1343,7 +1376,13 @@ local function ShowTooltip(self)
     GameTooltip_SetDefaultAnchor(GameTooltip, self)
     if e.kind == "drop" then
         GameTooltip:SetText(("Add to the %s bar"):format(self:GetParent().def.label:lower()))
-        GameTooltip:AddLine("Drag a mount, toy, item, spell or macro here", 0.6, 0.6, 0.6)
+        if self.vbReminder then
+            GameTooltip:AddLine("Drop a flask, elixir, food, poison, stone or buff spell here", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Right-click: add Well Fed or another buff, or take something off", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Drag this square to move the bar", 0.6, 0.6, 0.6)
+        else
+            GameTooltip:AddLine("Drag a mount, toy, item, spell or macro here", 0.6, 0.6, 0.6)
+        end
         GameTooltip:Show()
         return
     end
@@ -1373,6 +1412,8 @@ local function ShowTooltip(self)
     elseif e.kind == "mount" then
         local _, sid = C_MountJournal.GetMountInfoByID(e.id)   -- one value: the extra returns would land in checkIndoors
         if sid then GameTooltip:SetMountBySpellID(sid) end
+    elseif e.kind == "buff" then
+        if e.spell then GameTooltip:SetSpellByID(e.spell) else GameTooltip:SetText(e.id) end
     elseif e.kind == "house" then GameTooltip:SetText("Teleport Home")
     end
     local bar = self:GetParent()
@@ -1404,6 +1445,8 @@ local function ShowTooltip(self)
         end
         GameTooltip:AddLine("Shift+Right-click: choose what it swaps with, or remove it", 0.6, 0.6, 0.6)
         GameTooltip:AddLine("Drag a mount, toy, item, spell or macro here to add it", 0.6, 0.6, 0.6)
+    elseif self.vbReminder then
+        VB.Reminder:Tooltip(e)
     elseif bar.def.curated then
         GameTooltip:AddLine(e.curated and ("Shift+Right-click: remove from the " .. bar.def.label:lower() .. " bar")
             or "Shift+Right-click: hide", 0.6, 0.6, 0.6)
@@ -1425,6 +1468,7 @@ local function RightClick(self, bar)
             for i, x in ipairs(list) do
                 if EntryKey(x) == key then table.remove(list, i) break end
             end
+            if bar.def.reminder then VB.Reminder.recs()[key] = nil end
         else
             HiddenSet(bar.def.key)[key] = true
         end
@@ -1485,6 +1529,7 @@ local function CreateSmartButton(bar, i)
     VB.Button.Style(b)
     b.ApplySize = VB.Button.ApplySize
     Mixin(b, Smart)
+    b.vbReminder = bar.def.reminder or false
     b:RegisterForClicks("AnyDown", "AnyUp")
     -- Right-click USES the item like left-click (as in your bags: players right-clicked
     -- food to eat it and it vanished from the bar, 2026-10-25). Shift+right-click is the
@@ -1500,13 +1545,17 @@ local function CreateSmartButton(bar, i)
         self:SetChecked(false)
         -- release only: the button fires on press AND release, and the bar
         -- rebuilds in between -- reacting to both would act twice
-        if down or not self.entry or InCombatLockdown() then return end
+        if down or not self.entry then return end
+        if InCombatLockdown() and not (self.entry.kind == "drop" and GetCursorInfo()) then return end
         if self.entry.kind == "drop" then
             -- clicking the "+" while holding something adds it, like dropping it
-            if GetCursorInfo() then VB:AddCursorTo(bar.def.key, bar.def.label:lower()) end
+            if GetCursorInfo() then VB:AddCursorTo(bar.def.key, bar.def.label:lower())
+            elseif self.vbReminder and button == "RightButton" then VB.Reminder:Menu(self) end
         elseif button == "RightButton" and IsShiftKeyDown() then
             local pvpID = bar.def.key == "pvp" and PvPItemOf(self.entry)
             if pvpID then PvPPartnerMenu(self, bar, pvpID) else RightClick(self, bar) end
+        elseif self.vbReminder then
+            VB.Reminder:Used(self.entry)
         elseif self.entry.missing and self.vbMissingClick then
             -- a plain food / water you don't carry: the way to the nearest vendor that sells it (VoidGPS)
             -- (looked up now: the nearest one from where you stand, not where the bar was last built)
@@ -1522,10 +1571,560 @@ local function CreateSmartButton(bar, i)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     if bar.def.curated then
         b:SetScript("OnReceiveDrag", function()
-            if not InCombatLockdown() then VB:AddCursorTo(bar.def.key, bar.def.label:lower()) end
+            VB:AddCursorTo(bar.def.key, bar.def.label:lower())   -- in a fight too: it shows when the fight ends
         end)
     end
+    if b.vbReminder then VB.Reminder:HookButton(b, bar) end
     return b
+end
+
+----------------------------------------------------------------------
+-- Reminder bar (the user, 2026-12-18, in a raid: "a consumable reminder bar ... some are 2 hours, some are 1 hour, some
+-- are 30 minutes ... it needs to be a bar where it's placeable for consumables, food, drinks, whatever that needs to be
+-- refreshed"; "we don't need to suggest"). Only what you drop on it; always visible, moves by dragging its "+" square
+-- (or in move mode) and stays where you put it. Each button shows how long its buff still lasts and how many you carry,
+-- and glows softly from 5 minutes left ("just a light glow, not annoying").
+-- How an item finds its buff:
+--   * an elixir / flask / spell: the buff has the item's own spell;
+--   * a weapon stone / poison is an enchant on the weapon, and food gives another spell: the game's own data says which
+--     (ENCH / FED below), so what's already on you is seen at once;
+--   * one the data doesn't have is LEARNED the first time you use it: what appeared on you (cast by you, 5 min or
+--     longer) or on the weapon right after. Until then the button shows no time.
+-- In a fight the game may hide buffs from addons (C_Secrets): then the last time read keeps counting down.
+----------------------------------------------------------------------
+do
+    local R = { weapon = {}, tries = {}, foodTries = 0 }
+    VB.Reminder = R
+    local MIN_OWN, MIN_LEARN = 60, 300   -- shorter than a minute is the eating itself / a burst potion, not a buff to keep
+    local OFF = time() - GetTime()       -- saved times are wall clock: GetTime starts over with the computer
+    local function Now() return GetTime() + OFF end
+    R.Now = Now
+
+    -- GENERATED by tools/cmd/vbars-remind-data from the game's data: do not edit
+    local ENCH = "758:1803 2823:7 2824:8 2826:10 2827:11 2828:40 2829:13 2830:14 3112:19 3113:20 3114:21 3408:22 3594:25 3595:26 5761:35 6650:42 7407:1 7434:31 7439:28 7448:63 7451:64 7769:244 7853:252 7855:253 7865:257 8017:29 8018:6 8019:1 8024:5 8027:4 8030:3 8033:2 8038:12 8087:263 8088:264 8089:266 8090:265 8232:283 8235:284 8532:264 8679:323 8686:324 8688:325 8693:23 9092:265 9900:483 9903:484 10399:503 10456:524 10486:525 11202:603 11338:623 11339:624 11340:625 11355:626 11356:627 11399:643 13219:703 13225:704 13226:705 13227:706 16138:1643 16314:1663 16315:683 16316:1664 16339:523 16341:1665 16342:1666 16355:1667 16356:1668 16362:1669 16622:1703 17945:1823 17947:1824 17949:1825 22756:2506 25117:2623 25118:2624 25119:2626 25120:2625 25121:2627 25122:2628 25123:2629 25351:2630 28891:2684 28898:2685 398608:22 399699:2506 400080:6708 400081:6709 400082:6710 400093:6714 400094:6715 400095:6716 400096:6717 400099:6718 400101:6719 400102:6787 400104:6785 400105:6720 401722:6723 401749:7560 401752:6725 401754:6726 401757:6728 401759:6729 401760:6730 401761:7561 401762:6732 401763:6733 401764:6734 401765:6735 401767:6736 401768:6737 402848:6740 402849:6741 402850:6742 402852:6744 402853:6745 402854:6746 402855:6747 402857:6749 402859:6750 402861:6751 402862:6752 402864:6754 403446:6788 403467:6789 403470:6790 403472:6792 403474:6799 403475:6800 403476:6801 403480:6793 403489:7588 403919:6803 403920:7590 403925:6805 403932:6811 403936:6814 403937:6815 403938:6816 409163:6834 409999:6843 410001:6844 410002:6845 410005:6853 410008:6854 410010:6856 410011:6857 410013:6849 410014:6850 410015:7562 410021:6858 410023:6863 410025:6868 410027:6859 410028:6860 410029:7106 410033:6865 410059:6870 410060:6871 410061:6872 410093:6873 410094:6878 410095:6883 410096:6874 410097:6875 410098:6876 410099:6877 410100:6879 410101:6880 410103:6882 410104:6884 410105:6885 410107:6886 410109:6888 410110:7636 410111:6898 410113:6889 410114:6890 410115:7637 410116:6892 410118:6895 410121:6899 410122:6901 410123:6900 415918:6911 415922:6919 415926:6914 415934:6921 415936:6923 415939:6927 415942:6922 415948:6930 415991:6933 415995:6932 415996:6934 415997:6936 416002:6946 416003:6948 416004:6941 416005:6943 416008:6950 416009:6952 416014:6953 416015:7591 416017:6957 416028:6960 416031:6966 416035:6963 416037:6965 416042:6972 416044:6976 416046:7491 416049:7492 416050:6975 416051:6977 416054:6980 416055:6982 416057:6984 416062:7000 416066:6987 416083:6990 416084:6992 416085:6994 416086:6998 416087:6996 416089:6991 416090:6993 416091:6995 416093:6999 424718:7011 424760:7012 424765:7013 424984:7014 424988:7015 424990:7016 424992:7017 425102:7018 425103:7019 425170:7020 425171:7021 425189:7022 425213:7589 425215:7024 425216:7541 425309:7026 425310:7027 425312:7028 425314:7029 425343:7030 425344:7031 425443:7033 425444:7034 425445:7035 425446:7036 425447:7037 425476:7038 425477:7039 425618:7040 425619:7041 425621:7042 425758:7043 425759:7044 425760:7045 425762:7046 425882:7047 425883:7048 426175:7049 426178:7050 426180:7051 426443:7053 426445:7054 426452:7056 426467:7057 426470:7058 426491:7059 427076:7065 427078:7066 427080:7067 427081:7068 427082:7069 427084:7070 429242:7499 429247:7092 429249:7089 429251:7088 429255:7090 429261:7091 429304:7093 429306:7094 429308:7095 429309:7096 429311:7097 430392:7098 430585:7099 431447:7102 431449:7103 431451:7104 431461:6861 431468:7105 431601:7107 431611:7108 431650:7109 431663:7110 431669:7111 431673:7112 431705:7113 431743:7114 431745:7115 431747:7116 431756:7117 431758:7118 432234:7125 432236:7126 432238:7127 432241:7128 432291:7129 432293:7130 432295:7131 432297:7132 432299:7133 432301:7134 436368:7224 436609:7242 439462:7254 439464:7255 439465:7256 439765:7257 439767:7258 439770:7259 440492:7261 440494:7262 440496:7263 440557:7264 440560:7265 440563:7266 440630:7267 440634:7268 440788:7269 440790:7270 440792:7271 440858:7272 440922:7643 440924:7642 440926:7275 446637:7327 453635:7507 453688:7508 453689:7509 453690:7510 453691:7511 453692:7512 453694:7513 453695:7514 453696:7515 453697:7516 453698:7517 453700:7518 453702:7519 453703:7520 458821:7542 459313:7555 461633:7566 461634:7567 461635:7568 461636:7569 463868:7602 468761:7638 468763:7639 471401:7644 1214004:7650 1214171:7651 1219740:7668 1219742:7669 1219743:7670 1219745:7671 1219747:7672 1219748:7673 1219749:7674 1219751:7675 1219752:7676 1219753:7677 1219754:7678 1219755:7679 1219756:7680 1219757:7681 1219758:7682 1219760:7683 1219762:7685 1219763:7686 1219764:7687 1219766:7688 1219767:7689 1219768:7690 1219769:7691 1219770:7692 1219771:7693 1219772:7694 1219773:7695 1219774:7696 1219775:7697 1219776:7698 1219777:7699 1219778:7700 1219779:7701 1219780:7702 1219781:7703 1219782:7704 1219783:7705 1219784:7706 1219785:7707 1219786:7708 1219787:7709 1219788:7710 1219789:7711 1219790:7712 1219791:7713 1219792:7714 1219793:7715 1219794:7716 1219795:7717 1219796:7718 1219797:7719 1219798:7720 1219799:7721 1219800:7722 1219801:7723 1219802:7724 1219803:7725 1219804:7726 1219805:7727 1219806:7728 1219807:7729 1219808:7730 1219809:7731 1219810:7732 1219811:7733 1219812:7734 1219813:7735 1219815:7736 1219816:7737 1219818:7739 1219819:7740 1219820:7741 1219821:7742 1219822:7743 1219823:7744 1219824:7745 1219825:7746 1219826:7747 1219827:7748 1219828:7749 1219829:7750 1219830:7751 1219831:7752 1219832:7753 1219833:7754 1219834:7755 1219835:7756 1219836:7757 1219837:7758 1219838:7759 1219839:7760 1219840:7761 1219841:7762 1219842:7763 1219843:7764 1219844:7765 1219845:7766 1219846:7767 1219847:7768 1219848:7769 1219849:7770 1219850:7771 1219851:7772 1219852:7773 1219853:7774 1219854:7775 1219855:7776 1219856:7777 1219857:7778 1219858:7779 1219859:7780 1219860:7781 1219861:7782 1219862:7783 1219863:7784 1219864:7785 1219865:7786 1219866:7787 1219867:7788 1219868:7789 1219869:7790 1219870:7791 1219871:7792 1219872:7793 1219873:7794 1219874:7795 1219875:7796 1219876:7797 1219877:7798 1219878:7799 1219879:7800 1219880:7801 1219881:7802 1219882:7803 1219883:7804 1219884:7805 1219885:7806 1219886:7807 1219887:7808 1219888:7809 1219889:7810 1219890:7811 1219891:7812 1219892:7813 1219893:7814 1219894:7815 1219895:7816 1219896:7817 1219897:7818 1219898:7819 1219899:7820 1219900:7821 1219901:7822 1219902:7823 1219903:7824 1219904:7825 1219905:7826 1219906:7827 1219907:7828 1219908:7829 1219909:7830 1219910:7831 1219911:7832 1219912:7833 1219913:7834 1219914:7835 1219915:7836 1219916:7837 1219917:7838 1219918:7839 1219919:7840 1219920:7841 1219921:7842 1219922:7843 1219923:7844 1219924:7845 1219925:7846 1219926:7847 1219927:7848 1219928:7849 1219929:7850 1219930:7851 1219931:7852 1219932:7853 1219933:7854 1219934:7855 1219935:7856 1219936:7857 1219937:7858 1219938:7859 1219939:7860 1219940:7861 1219941:7862 1219942:7863 1219943:7864 1219944:7865 1219945:7866 1219946:7867 1219947:7868 1219948:7869 1219949:7870 1219950:7871 1219951:7872 1219952:7873 1219953:7874 1219954:7875 1223689:7896 1224410:2685 1224422:2684 1237152:8059 1237156:8060 1237159:8061 1265220:263 1295197:8696 1295720:8700 1296225:8698 1302217:8708 1302219:8706 1302227:8707 1302283:8709 1302284:8710 1302304:8713 1302305:8714 1302306:8711 1302307:8712 1302308:8715 1302310:8718 1302311:8716 1302312:8717 1331725:8773"
+    local FED = "5004:19705 5005:19706 5006:19708 5007:19709 6410:6411 10256:19710 10257:19711 18229:18191 18230:18192 18231:18193 18232:18222 18233:18194 18234:18191 22731:22730 24800:24799 25660:25661 470362:470361 470369:470367 1225769:1225778 1225771:1225779 1225772:1225780 1225774:1225782"
+    -- END GENERATED
+    local function unpackPairs(txt)
+        local o = {}
+        for a, b in txt:gmatch("(%d+):(%d+)") do o[tonumber(a)] = tonumber(b) end
+        return o
+    end
+    ENCH, FED = unpackPairs(ENCH), unpackPairs(FED)
+
+    local function recs()
+        VoidBarsCharDB.remind = VoidBarsCharDB.remind or {}
+        return VoidBarsCharDB.remind
+    end
+    local function rec(key)
+        local d = recs()
+        d[key] = d[key] or {}
+        return d[key]
+    end
+    R.recs = recs
+    local function inGroupInstance()
+        local inInst, kind = IsInInstance()
+        return inInst and (kind == "party" or kind == "raid") or false
+    end
+
+    -- the spell an entry casts: name, id
+    local function ownSpell(e)
+        if e.kind == "buff" then return e.id, e.spell end
+        if e.kind == "spell" then return C_Spell.GetSpellName(e.id), e.id end
+        local name, sid = C_Item.GetItemSpell(e.id)
+        return name, sid
+    end
+
+    -- Food: whichever you eat, the buff to keep up is Well Fed (one at a time; in game 12-18 his Poached Sunscale Salmon
+    -- gave it, though the game's data lists another buff for that food).
+    local WELL_FED, WELL_FED_ICON = "Well Fed", 136000
+    local isFood = {}
+    local function IsFood(id)
+        if isFood[id] ~= nil then return isFood[id] end
+        local name, sid = C_Item.GetItemSpell(id)
+        if name and (name:find("^Food") or name:find("^Refreshment")) or (sid and FED[sid] and name ~= "Drink") then
+            isFood[id] = true
+            return true
+        end
+        local txt, ready = UseText(id)
+        if not ready then return false end
+        isFood[id] = txt:find("well fed") and true or false
+        return isFood[id]
+    end
+
+    -- a poison, sharpening stone, oil: goes on a weapon. Second value: the tooltip isn't loaded yet.
+    function R.IsWeapon(id)
+        if R.weapon[id] ~= nil then return R.weapon[id], false end
+        local _, sid = C_Item.GetItemSpell(id)
+        if sid and ENCH[sid] then R.weapon[id] = true return true, false end
+        local txt, ready = UseText(id)
+        if not ready then
+            -- five tries, then it's no weapon item: an item that never loads must not rebuild the bars for good
+            R.tries[id] = (R.tries[id] or 0) + 1
+            if R.tries[id] > 5 then return false, false end
+            C_Item.RequestLoadItemDataByID(id)
+            return false, true
+        end
+        local w = (txt:find("a weapon") or txt:find("your weapon") or txt:find("sharp weapon") or txt:find("blunt weapon")
+            or txt:find("melee weapon")) and (txt:find("for %d+ min") or txt:find("lasts? for") or txt:find("for %d+ hour")) and true or false
+        R.weapon[id] = w
+        return w, false
+    end
+
+    -- Your buffs, or nil when the game hides them now.
+    local function ReadAuras()
+        local S = C_Secrets
+        if S and S.ShouldAurasBeSecret then
+            local ok, hidden = pcall(S.ShouldAurasBeSecret)
+            if not ok or IsSecret(hidden) or hidden then return nil end
+        end
+        local out = {}
+        for i = 1, 255 do
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then return nil end
+            if not a then break end
+            if IsSecret(a) or IsSecret(a.spellId) or IsSecret(a.expirationTime) or IsSecret(a.duration) or IsSecret(a.name)
+                or IsSecret(a.sourceUnit) then return nil end
+            out[#out + 1] = { id = a.spellId, name = a.name, dur = a.duration or 0, exp = a.expirationTime or 0,
+                mine = a.sourceUnit == "player",
+                icon = not IsSecret(a.icon) and a.icon or nil }
+        end
+        return out
+    end
+
+    -- Temporary weapon enchants: { [16] = { [enchantID] = seconds left }, [17] = ... }, or nil when unreadable.
+    local function ReadEnchants()
+        local out = { [16] = {}, [17] = {} }
+        local slots = Enum.WeaponSlot
+        if C_Item.GetWeaponEnchantInfo and slots then
+            for inv, ws in pairs({ [16] = slots.MainHand, [17] = slots.OffHand }) do
+                local ok, list = pcall(C_Item.GetWeaponEnchantInfo, ws)
+                if not ok or IsSecret(list) or type(list) ~= "table" then return nil end
+                for _, en in pairs(list) do
+                    if IsSecret(en.timeLeft) or IsSecret(en.enchantID) or IsSecret(en.hasEnchant) then return nil end
+                    if en.hasEnchant and en.enchantID and (en.timeLeft or 0) > 0 then out[inv][en.enchantID] = en.timeLeft / 1000 end
+                end
+            end
+        elseif GetWeaponEnchantInfo then
+            local mh, mhLeft, _, mhID, oh, ohLeft, _, ohID = GetWeaponEnchantInfo()
+            if IsSecret(mh) or IsSecret(mhLeft) or IsSecret(mhID) or IsSecret(oh) or IsSecret(ohLeft) or IsSecret(ohID) then return nil end
+            if mh and mhID and (mhLeft or 0) > 0 then out[16][mhID] = mhLeft / 1000 end
+            if oh and ohID and (ohLeft or 0) > 0 then out[17][ohID] = ohLeft / 1000 end
+        end
+        return out
+    end
+
+    local function shown()
+        local bar = VB.bars and VB.bars.reminder
+        local out = {}
+        for i = 1, (bar and bar.shownCount or 0) do
+            local e = bar.buttons[i].entry
+            if e and e.kind ~= "drop" then out[#out + 1] = bar.buttons[i] end
+        end
+        return out, bar
+    end
+
+    -- An item on the bar was used: what shows up next is its buff / weapon enchant.
+    function R:Used(e, cached)
+        if not e or e.kind ~= "item" then return end
+        local before = {}
+        for _, a in ipairs((cached and self.auras) or ReadAuras() or self.auras or {}) do before[a.id] = a.exp end
+        self.pending = { e = e, key = EntryKey(e), t = GetTime(), auras = before,
+            ench = (cached and self.ench) or ReadEnchants() or self.ench }
+    end
+
+    local function ownBuff(e, auras, r)
+        local name, sid = ownSpell(e)
+        local byName
+        for _, a in ipairs(auras) do
+            local long = a.dur == 0 or a.dur >= MIN_OWN
+            if long and (a.id == sid or (sid and FED[sid] == a.id) or (r and r.aura == a.id)) then return a end
+            if long and name and a.name == name then byName = byName or a end
+        end
+        if not byName and e.kind == "item" and IsFood(e.id) then
+            for _, a in ipairs(auras) do
+                if a.name == WELL_FED and (a.dur == 0 or a.dur >= MIN_OWN) then return a end
+            end
+        end
+        return byName
+    end
+
+    -- This stone / poison is on that weapon now. New there = you moved it: the other hand doesn't wait for it any more
+    -- (two poisons swapped between your hands both kept glowing, Astra 2026-12-20). On both hands at once: both count.
+    function R.Worn(r, slot, id, ench)
+        r.slots = r.slots or {}
+        if not r.slots[slot] then
+            for other in pairs(r.slots) do
+                if not (ench and ench[other] and ench[other][r.slots[other]]) then r.slots[other] = nil end
+            end
+        end
+        r.slots[slot] = id
+    end
+
+    function R:Learn(auras, ench)
+        local p = self.pending
+        if not p then return end
+        local age = GetTime() - p.t
+        if age > 45 then self.pending = nil return end
+        local r = rec(p.key)
+        if p.e.weaponItem then
+            for slot, list in pairs(ench or {}) do
+                for id, left in pairs(list) do
+                    local old = p.ench and p.ench[slot] and p.ench[slot][id]
+                    if p.ench and (not old or left > old + 5) then
+                        R.Worn(r, slot, id, ench)
+                        self.pending = nil
+                    end
+                end
+            end
+            return
+        end
+        if not auras then return end
+        if ownBuff(p.e, auras) then r.aura = nil; self.pending = nil return end
+        local myName, mySid = ownSpell(p.e)
+        for _, a in ipairs(auras) do if a.id == mySid or a.name == myName then p.ate = GetTime() end end
+        if age < 3 then return end
+        -- the food's buff comes while you still eat: stop early, and a buff you cast later isn't the food's (Codex Sol)
+        if p.ate and GetTime() - p.ate > 2 or not p.ate and age > 8 then self.pending = nil return end
+        local taken = {}   -- another button's own buff is never this food's
+        for _, b in ipairs((shown())) do
+            local _, sid = ownSpell(b.entry)
+            if sid then taken[sid] = true end
+            if sid and FED[sid] then taken[FED[sid]] = true end
+        end
+        for _, a in ipairs(auras) do
+            local old = p.auras[a.id]
+            if a.mine and a.dur >= MIN_LEARN and a.id ~= mySid and not taken[a.id] and (not old or a.exp > old + 1) then
+                r.aura = a.id
+                self.pending = nil
+                return
+            end
+        end
+    end
+
+    function R:Update(e, auras, ench)
+        local key = EntryKey(e)
+        local r = recs()[key]
+        local now = Now()
+        -- a stone / poison whose enchant the game's data names: on a weapon now = that's where you keep it
+        if ench and (e.weaponItem or e.weaponSpell) then
+            local _, sid = ownSpell(e)
+            local known = sid and ENCH[sid]
+            for slot, list in pairs(ench) do
+                if known and list[known] then
+                    r = rec(key)
+                    R.Worn(r, slot, known, ench)
+                end
+            end
+        end
+        if r and r.slots then
+            if ench then
+                local low, gone
+                for slot, id in pairs(r.slots) do
+                    local left = ench[slot] and ench[slot][id]
+                    if left then low = math.min(low or left, left) else gone = true end
+                end
+                r.ends = low and (now + low) or nil
+                r.lost = gone or nil
+            end
+        elseif auras then
+            local a = ownBuff(e, auras, r)
+            if a then
+                r = rec(key)
+                r.ends = a.exp > 0 and (a.exp + OFF) or nil
+                r.perm = a.exp == 0 or nil
+                r.lost = nil
+            elseif r and (r.ends or r.perm) then
+                r.ends, r.perm, r.lost = nil, nil, true
+            end
+        end
+        if r and r.ends and r.ends <= now then r.ends, r.lost = nil, true end
+        -- (r.lost stays: it only glows in a dungeon or raid, also for what ran out before you went in)
+    end
+
+    function R:Refresh()
+        local list = shown()
+        if #list == 0 then return end
+        local auras, ench = ReadAuras(), ReadEnchants()
+        self:Learn(auras, ench)
+        if auras then self.auras = auras end
+        if ench then self.ench = ench end
+        for _, b in ipairs(list) do
+            self:Update(b.entry, auras, ench)
+            VB:PaintReminder(b)
+        end
+    end
+
+    -- "1h52", "52m", "4:12"
+    function R.TimeText(s)
+        if s >= 3600 then return ("%dh%02d"):format(math.floor(s / 3600), math.floor(s % 3600 / 60)) end
+        if s > 300 then return math.floor(s / 60) .. "m" end
+        return ("%d:%02d"):format(math.floor(s / 60), math.floor(s % 60))
+    end
+
+    -- seconds left (nil = no time), is it on you, should it glow
+    function R:State(e)
+        local r = recs()[EntryKey(e)]
+        if not r then return nil, false, false end
+        local left = r.ends and (r.ends - Now())
+        if left and left <= 0 then left = nil end
+        local on = (r.perm or left) and true or false
+        local warn = (tonumber(VB:BarConfig("reminder").glowMin) or 5) * 60
+        return left, on, ((left and left <= warn) or (r.lost and inGroupInstance())) and true or false
+    end
+
+    -- a soft gold edge breathing slowly, far calmer than the proc glow
+    local function SoftGlow(b)
+        local g = CreateFrame("Frame", nil, b)
+        g:SetAllPoints()
+        g:SetFrameLevel(b:GetFrameLevel() + 5)
+        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
+            local t = g:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(1, 0.82, 0.3)
+            t:SetPoint(e[1])
+            t:SetPoint(e[2])
+            if e[3] then t:SetWidth(2) else t:SetHeight(2) end
+        end
+        local ag = g:CreateAnimationGroup()
+        ag:SetLooping("BOUNCE")
+        local a = ag:CreateAnimation("Alpha")
+        a:SetFromAlpha(0.2)
+        a:SetToAlpha(0.75)
+        a:SetDuration(1.3)
+        a:SetSmoothing("IN_OUT")
+        g.anim = ag
+        g:Hide()
+        return g
+    end
+
+    -- the bar's name over it while it holds nothing: a lone "+" was too easy to miss (the user, 12-18)
+    function R:NameTag()
+        local bar = VB.bars and VB.bars.reminder
+        if not bar then return end
+        if not self.tag then
+            self.tag = bar:CreateFontString(nil, "OVERLAY")
+            self.tag:SetFont(VB.FONT or STANDARD_TEXT_FONT, 11, "OUTLINE")
+            self.tag:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+            self.tag:SetTextColor(0.4, 0.85, 1)
+        end
+        self.tag:SetText(#VB.CuratedList("reminder") == 0 and "Reminder" or "")
+    end
+
+    function VB:PaintReminder(b)
+        local e = b.entry
+        local item = e and e.kind ~= "drop"
+        if not b.vbTime then
+            if not item then R:NameTag() return end
+            b.vbSoft = SoftGlow(b)
+            local over = CreateFrame("Frame", nil, b)   -- above the cooldown swipe
+            over:SetAllPoints()
+            over:SetFrameLevel(b:GetFrameLevel() + 6)
+            b.vbTime = over:CreateFontString(nil, "OVERLAY")
+            b.vbTime:SetPoint("TOP", 0, -2)
+        end
+        if not item then
+            b.vbTime:SetText("")
+            R:NameTag()
+            b.vbSoft.anim:Stop()
+            b.vbSoft:Hide()
+            b.icon:SetDesaturated(false)
+            return
+        end
+        local px = math.max(9, math.floor((VB:BarConfig("reminder").size or 36) * 0.31 + 0.5))
+        if b.vbTimePx ~= px then
+            b.vbTimePx = px
+            b.vbTime:SetFont(VB.FONT or STANDARD_TEXT_FONT, px, "OUTLINE")
+        end
+        local left, on, glow = R:State(e)
+        b.icon:SetDesaturated(not on)
+        if left then
+            b.vbTime:SetText(R.TimeText(left))
+            if glow then b.vbTime:SetTextColor(1, 0.82, 0.3) else b.vbTime:SetTextColor(1, 1, 1) end
+        else
+            b.vbTime:SetText("")
+        end
+        if e.kind == "item" then
+            local n = C_Item.GetItemCount(e.id, false, true) or 0
+            b.Count:SetText(n == 0 and "|cffff50500|r" or n)
+        elseif e.kind == "buff" then
+            b.Count:SetText(e.use and (C_Item.GetItemCount(e.use, false, true) or 0) or "")
+        end
+        if glow ~= b.vbSoft:IsShown() then
+            if glow then b.vbSoft:Show(); b.vbSoft.anim:Play() else b.vbSoft.anim:Stop(); b.vbSoft:Hide() end
+        end
+    end
+
+    -- tooltip lines for a button on this bar
+    function R:Tooltip(e)
+        local left, on = self:State(e)
+        local r = recs()[EntryKey(e)]
+        if left then
+            GameTooltip:AddLine("On you: " .. (left >= 60 and (math.floor(left / 60) .. " min left") or (math.floor(left) .. " sec left")), 0.4, 1, 0.4)
+        elseif on then
+            GameTooltip:AddLine("On you", 0.4, 1, 0.4)
+        elseif e.kind == "item" and not (r and (r.aura or r.slots)) and not (r and r.lost) then
+            GameTooltip:AddLine("Not on you. If it is, use it once more and the bar learns what it does.", 0.8, 0.8, 0.8, true)
+        else
+            GameTooltip:AddLine("Not on you", 1, 0.5, 0.4)
+        end
+        if e.weaponItem then GameTooltip:AddLine("Left-click: main hand. Right-click: off hand.", 0.4, 1, 0.4) end
+        if e.use then GameTooltip:AddLine("Click: eat " .. (C_Item.GetItemNameByID(e.use) or "your food"), 0.4, 1, 0.4) end
+        GameTooltip:AddLine("Shift+Right-click: take it off the bar (doesn't use it)", 0.6, 0.6, 0.6)
+    end
+
+    -- A buff with no item of its own: Well Fed, or any buff that's on you (the user, 12-18: "how do we add well fed in the
+    -- bar without me dropping? because i can't drop well fed"). Right-click the "+" square.
+    function VB:AddReminderBuff(name, icon, spell)
+        local list = CuratedList("reminder")
+        for _, x in ipairs(list) do if x.kind == "buff" and x.id == name then return end end
+        if #list >= MAX_BUTTONS then self:Print("the reminder bar is full (12).") return end
+        list[#list + 1] = { kind = "buff", id = name, icon = icon, spell = spell }
+        self:RebuildSmartBars()
+    end
+    function VB:RemoveReminder(key)
+        local list = CuratedList("reminder")
+        for i, x in ipairs(list) do
+            if EntryKey(x) == key then table.remove(list, i) break end
+        end
+        recs()[key] = nil
+        self:RebuildSmartBars()
+    end
+    -- what the menu offers: your buffs of 5 minutes or longer that aren't on the bar yet
+    function R:Offers()
+        local have, out = { [WELL_FED] = true }, {}
+        for _, b in ipairs((shown())) do
+            local name = ownSpell(b.entry)
+            if name then have[name] = true end
+        end
+        for _, a in ipairs(ReadAuras() or {}) do
+            if a.name and not have[a.name] and (a.dur == 0 or a.dur >= MIN_LEARN) then
+                have[a.name] = true
+                out[#out + 1] = a
+            end
+        end
+        return out
+    end
+    function R:Menu(owner)
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+        GameTooltip:Hide()
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            root:CreateTitle("Reminder bar")
+            root:CreateButton("Add Well Fed (any food)", function() VB:AddReminderBuff(WELL_FED, WELL_FED_ICON) end)
+            local offers = self:Offers()
+            if #offers > 0 then
+                local sub = root:CreateButton("Add a buff that's on you")
+                for _, a in ipairs(offers) do
+                    sub:CreateButton(a.name, function() VB:AddReminderBuff(a.name, a.icon, a.id) end)
+                end
+            end
+            local list = shown()
+            if #list > 0 then
+                local sub = root:CreateButton("Take off the bar")
+                for _, b in ipairs(list) do
+                    local e = b.entry
+                    local name = e.kind == "item" and C_Item.GetItemNameByID(e.id) or e.kind == "spell" and C_Spell.GetSpellName(e.id) or e.id
+                    sub:CreateButton(tostring(name), function() VB:RemoveReminder(EntryKey(e)) end)
+                end
+            end
+        end)
+    end
+
+    function VB:CollectReminder()
+        local list, add = NewCollector("reminder")
+        local pending = false
+        for _, e in ipairs(CuratedList("reminder")) do
+            -- an item you ran out of stays, with a red 0: that's the reminder to get more
+            if e.kind == "item" or (e.kind == "spell" and Known(e.id)) then
+                local entry = { kind = e.kind, id = e.id }
+                if e.kind == "item" then
+                    local w, wait = R.IsWeapon(e.id)
+                    entry.weaponItem = w
+                    pending = pending or wait
+                end
+                if e.kind == "spell" then entry.weaponSpell = ENCH[e.id] and true or nil end   -- Windfury Weapon and the like
+                add(entry, true)
+            elseif e.kind == "buff" then
+                local entry = { kind = "buff", id = e.id, icon = e.icon, spell = e.spell }
+                if e.id == WELL_FED then   -- a click eats the best buff food you carry (the Consumables bar's pick)
+                    local foods, wait = self:CollectConsumables()
+                    for _, c in ipairs(foods) do if c.job == "food" and not c.missing then entry.use = c.id end end
+                    pending = pending or (wait and not entry.use and R.foodTries < 5)
+                    if wait then R.foodTries = R.foodTries + 1 end
+                end
+                add(entry, true)
+            end
+        end
+        self.Reminder.dirty = true
+        return list, pending
+    end
+
+    -- Moving: drag the "+" square. Same end as a move-mode drag (Bars.lua), without the snapping.
+    local function FinishMove()
+        local bar = VB.bars and VB.bars.reminder
+        if not (bar and bar.vbMoving) then return end
+        bar.vbMoving = nil
+        bar:StopMovingOrSizing()
+        bar:SetUserPlaced(false)
+        local cfg = VB:BarConfig("reminder")
+        cfg.x, cfg.y, cfg.free = bar:GetLeft(), bar:GetTop(), true
+        cfg.side = (cfg.x + bar:GetWidth() / 2) < UIParent:GetWidth() / 2 and "left" or "right"
+        VB:RebuildSmartBars()   -- the "+" goes to the outer end of the side it's on now
+    end
+    function R:HookButton(b, bar)
+        b:RegisterForDrag("LeftButton")
+        b:SetScript("OnDragStart", function(self)
+            if InCombatLockdown() or GetCursorInfo() or not (self.entry and self.entry.kind == "drop") then return end
+            GameTooltip:Hide()
+            bar.vbMoving = true
+            bar:StartMoving()
+        end)
+        b:SetScript("OnDragStop", function() VB:RunOutOfCombat("drag-reminder", FinishMove) end)
+    end
+
+    local rev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "PLAYER_ALIVE",
+        "PLAYER_UNGHOST" }) do
+        pcall(rev.RegisterEvent, rev, e)
+    end
+    if rev.RegisterUnitEvent then
+        rev:RegisterUnitEvent("UNIT_AURA", "player")
+        rev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+        rev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    end
+    rev:SetScript("OnEvent", function(_, event, _, _, spellID)
+        if event == "PLAYER_REGEN_DISABLED" then
+            -- the lockdown normally starts right after this event; if it's already on, the drop waits for the fight's end
+            VB:RunOutOfCombat("drag-reminder", FinishMove)
+            return
+        elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+            -- used from a bag or another bar: the one button here that casts this spell
+            if not spellID or IsSecret(spellID) then return end
+            local hit, n = nil, 0
+            for _, b in ipairs((shown())) do
+                local _, sid = ownSpell(b.entry)
+                if sid == spellID then hit, n = b.entry, n + 1 end
+            end
+            local p = R.pending
+            if n == 1 and not (p and p.key == EntryKey(hit) and GetTime() - p.t < 12) then R:Used(hit, true) end
+            if n == 0 then return end
+        end
+        R.dirty = true
+    end)
+    -- once a second: count down; buffs are read again only when something changed (and every 10 s, to be safe)
+    local n = 0
+    C_Timer.NewTicker(1, function()
+        local list, bar = shown()
+        if #list == 0 or not bar:IsVisible() then return end
+        n = n + 1
+        if R.dirty or R.pending or n % 10 == 0 then
+            R.dirty = false
+            R:Refresh()
+        else
+            for _, b in ipairs(list) do
+                R:Update(b.entry, nil, nil)   -- time running out
+                VB:PaintReminder(b)
+            end
+        end
+    end)
 end
 
 ----------------------------------------------------------------------
@@ -1546,6 +2145,9 @@ local SMART_DEFS = {
     -- 1-7 and under the aoe mode button": one row of 7 at the 1-7 keys' size, under VoidSequencer's switch
     { key = "pvp",         label = "PvP",         kind = "smart", collect = "CollectPvP",         y = 305, curated = true, side = "right",
       near = { key = "random" }, underToggle = true, max = 7 },
+    -- what you must keep up, with its time left (VB.Reminder); freePlace: stays exactly where you drop it
+    { key = "reminder",    label = "Reminder",    kind = "smart", collect = "CollectReminder",    y = 350, curated = true, side = "right",
+      near = { key = "travel", above = true }, reminder = true, freePlace = true },
 }
 
 function VB:CreateSmartBars()
@@ -1639,7 +2241,12 @@ function VB:PlaceUnderToggle(bar, cfg)
     local bottom = c1.y + gap
     local cx = c1.x + b1:GetWidth() / 2
     local tog = _G.VoidSeqToggle
-    local tb, tl, tr = tog and tog:IsShown() and tog:GetBottom(), tog and tog:GetLeft(), tog and tog:GetRight()
+    -- cfg.noFollow (set the first time you move the switch, 12-18): the row stays right above bar1 wherever the
+    -- switch goes; it still slides past the switch if the switch sits in its way
+    local follow = tog and not cfg.noFollow
+    -- on its own it keeps the gap the other groups have (the user, 12-18: "move up just a hair for space")
+    if cfg.noFollow then bottom = c1.y + (self.GROUP_GAP or 14) end
+    local tb, tl, tr = follow and tog:IsShown() and tog:GetBottom(), follow and tog:GetLeft(), follow and tog:GetRight()
     if tb and tl and tr and tb > c1.y then
         local room = tb - c1.y
         if room >= h then bottom = c1.y + (room - h) / 2 end   -- centered between bar1 and the switch
@@ -1672,6 +2279,35 @@ function VB:PlaceUnderToggle(bar, cfg)
     return true
 end
 
+-- The Reminder bar's spot until you drag it: right of the 1-7 keys, one row above the Travel bar, so it's level with the
+-- Consumables bar on the left (the user, 2026-12-18: "over on the right hand side, equal to where the food and pot bar
+-- is"). Something already there (the Pets bar): the row above that.
+function VB:PlaceReminderHome(bar, cfg)
+    local gap, h = self.GROUP_GAP or 14, bar:GetHeight()
+    local below
+    for _, key in ipairs({ "travel", "bar1" }) do
+        local b, c = self.bars[key], self:BarConfig(key)
+        if not below and b and c.enabled ~= false and c.x and c.y and (b:GetWidth() or 0) > 1 then below = c end
+    end
+    if not below then return end
+    cfg.y = below.y + gap + h
+    self:SnapToBlock(bar, cfg, false)
+    for _ = 1, #self.bars do
+        local up
+        for _, o in ipairs(self.bars) do
+            if o ~= bar and o:IsVisible() and (o:GetWidth() or 0) > 1 then
+                local l, r, t, b = o:GetLeft(), o:GetRight(), o:GetTop(), o:GetBottom()
+                if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number"
+                    and cfg.x < r and l < cfg.x + bar:GetWidth() and cfg.y - h < t and b < cfg.y then
+                    up = math.max(up or 0, t + gap + h)
+                end
+            end
+        end
+        if not up or up <= cfg.y then break end
+        cfg.y = up
+    end
+end
+
 function VB:LayoutSmartBar(bar)
     local cfg = self:BarConfig(bar.def.key)
     -- the PvP bar takes the 1-7 keys' size once (the sliders still change it after)
@@ -1682,6 +2318,8 @@ function VB:LayoutSmartBar(bar)
             cfg.size, cfg.spacing, cfg.cols = c1.size, c1.spacing or 4, bar.def.max or 7
         end
     end
+    -- once: the Reminder bar's first build sat on the left; its home is on the right now (12-18)
+    if bar.def.freePlace and not cfg.homeRight then cfg.homeRight, cfg.free, cfg.side = true, nil, nil end
     local size = cfg.size or 36
     local cols = math.max(1, cfg.cols or 12)
     local spacing = cfg.spacing or 3
@@ -1737,7 +2375,9 @@ function VB:LayoutSmartBar(bar)
     end
     local placed = bar.def.underToggle and not cfg.free and self:PlaceUnderToggle(bar, cfg)
     if bar.def.underToggle then bar.vbUnderToggle = placed or nil end
-    if not placed then
+    if bar.def.freePlace then
+        if not cfg.free then self:PlaceReminderHome(bar, cfg) end
+    elseif not placed then
         self:SnapToBlock(bar, cfg, onLeft)
         self:NudgeOffBars(bar, cfg, onLeft)
     end
@@ -1778,6 +2418,29 @@ function VB:RebuildSmartBars()
             -- some items weren't loaded yet; try again shortly
             pendingRetry = true
             C_Timer.After(2, function() pendingRetry = false; self:RebuildSmartBars() end)
+        end
+    end
+    self:UnstackPvpBar()
+end
+
+-- A placed (cfg.free) PvP bar lying on top of another bar goes back to its own spot above the 1-7 keys, no longer
+-- following the switch. (12-18: an early version of the "switch moves alone" change marked it free when you moved the
+-- switch, and the side-bar snapping then dropped it onto the consumables row.) Frame rects, after every bar is laid out.
+function VB:UnstackPvpBar()
+    local bar = self.bars and self.bars.pvp
+    local cfg = bar and self:BarConfig("pvp")
+    if not (cfg and cfg.free and bar:IsVisible() and (bar.shownCount or 0) > 0) then return end
+    local l, r, t, b = bar:GetLeft(), bar:GetRight(), bar:GetTop(), bar:GetBottom()
+    if type(l) ~= "number" or type(t) ~= "number" or type(r) ~= "number" or type(b) ~= "number" then return end
+    for _, o in ipairs(self.bars) do
+        if o ~= bar and o:IsVisible() then
+            local ol, or_, ot, ob = o:GetLeft(), o:GetRight(), o:GetTop(), o:GetBottom()
+            if type(ol) == "number" and type(or_) == "number" and type(ot) == "number" and type(ob) == "number"
+                and (or_ - ol) > 1 and l < or_ - 2 and ol + 2 < r and b < ot - 2 and ob + 2 < t then
+                cfg.free, cfg.noFollow, cfg.side = nil, true, nil
+                self:LayoutSmartBar(bar)
+                return
+            end
         end
     end
 end
@@ -1853,6 +2516,13 @@ local function HookToggle()
         end
     end
     hooksecurefunc(tog, "SetPoint", relayout)
+    -- moving the switch never takes the PvP bar along (the user, 12-18: "i tried to move it and the pvp bar moved"):
+    -- the first drag sets cfg.noFollow, and the row keeps its own spot right above the 1-7 keys (PlaceUnderToggle).
+    -- (Marking it cfg.free instead let the side-bar snapping push it out onto the consumables row: seen 12-18.)
+    tog:HookScript("OnDragStart", function()
+        local cfg = VB.bars and VB.bars.pvp and VB:BarConfig("pvp")
+        if cfg and not cfg.free then cfg.noFollow = true end
+    end)
     tog:HookScript("OnDragStop", relayout)
     tog:HookScript("OnShow", relayout)
     tog:HookScript("OnHide", relayout)
