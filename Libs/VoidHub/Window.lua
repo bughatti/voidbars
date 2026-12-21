@@ -62,8 +62,8 @@ local ADDONS = {
       desc = "Crafting between two players: who offers crafting in Trade chat, and every recipe you know." },
     { name = "VoidGather",     label = "Gathering",     group = 3, games = "fr", cf = 1730949, icon = "Interface\\Icons\\Trade_Herbalism",
       desc = "Every ore, herb and skinning spot on your map, shared between players." },
-    { name = "VoidBars",       label = "Action bars",   group = 4, games = "fr", cf = 1773764, icon = "Interface\\Icons\\INV_Misc_Gear_01",
-      desc = "Action bars with smart Consumables, Travel and Professions bars." },
+    { name = "VoidBars",       label = "Bars & combat", group = 4, games = "fr", cf = 1773764, icon = "Interface\\Icons\\INV_Misc_Gear_01",
+      desc = "Action bars, party & raid frames, nameplates, a one-button rotation and gear in one addon (VoidBars 2.0). Turn each part on or off on its Home page." },
     { name = "VoidSequencer",  label = "Sequencer",     group = 4, games = "fr", cf = 1773743, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Ability_Rogue_Sprint",
       desc = "One-button rotations for every spec." },
     { name = "VoidPlates",     label = "Nameplates",    group = 4, games = "fr", cf = 1766749, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
@@ -238,7 +238,10 @@ local function groupsHere()
         local list = {}
         for _, a in ipairs(ADDONS) do
             if a.group == gi and forThisGame(a) and (a.cf or State(a) ~= "missing")
-                and not (a.foldedInto and State({ name = a.foldedInto }) == "on" and IsStub(a)) then list[#list + 1] = a end
+                and not (a.foldedInto and State({ name = a.foldedInto }) == "on" and IsStub(a))
+                -- moved into another addon for good (a 2.0 stub): never offered as a missing addon to get (12-21: once you
+                -- removed the stub, as its page says, the hub listed it again with "How to get it" for the old addon)
+                and not (a.stubFrom and State(a) == "missing") then list[#list + 1] = a end
         end
         if #list > 0 then out[#out + 1] = { index = gi, name = name, addons = list } end
     end

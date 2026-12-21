@@ -234,14 +234,33 @@ function VB:BuildOptions()
     VoidHubLaunchers = VoidHubLaunchers or {}
     VoidHubLaunchers.VoidBars = {
         icon = "Interface\\Icons\\Spell_Shadow_Shadesofdarkness",
+        -- the drawer lists the parts that run as lines under VoidBars, each opening its tab (the user, 12-21: one tidy
+        -- entry instead of Gear and Rotation key on their own); addon = the old entry each one replaces there
+        parts = function()
+            local run, out = VB.partRunning or {}, {}
+            local function add(key, label, addon)
+                if run[key] ~= false and (key ~= "bars" or run.bars ~= false) and (key == "bars" or run[key]) then
+                    out[#out + 1] = { label = label, addon = addon, onClick = function() VB:OpenWindow(key) end }
+                end
+            end
+            add("bars", "Action bars")
+            add("frames", "Party & raid frames", "VoidFrames")
+            add("plates", "Nameplates", "VoidPlates")
+            add("rotation", "Rotation key", "VoidSequencer")
+            add("gear", "Gear", "VoidGear")
+            return out
+        end,
         onClick = function(button)
             if button == "RightButton" and MenuUtil and MenuUtil.CreateContextMenu then
                 MenuUtil.CreateContextMenu(UIParent, function(_, root)
                     root:CreateTitle("VoidBars")
-                    root:CreateButton("Suggested spells for my keys", function() VB:ShowSuggestion() end)
-                    root:CreateButton(VB.unlocked and "Lock bars" or "Move bars", function() VB:SetUnlocked(not VB.unlocked) end)
-                    root:CreateButton("Keybind mode", function() VB:SetKeybindMode(true) end)
-                    root:CreateButton("Bar settings", function() VB:OpenBarSettings() end)
+                    -- the bar commands only while the Action bars part runs (12-21: it can be off now)
+                    if not (VB.partRunning and VB.partRunning.bars == false) then
+                        root:CreateButton("Suggested spells for my keys", function() VB:ShowSuggestion() end)
+                        root:CreateButton(VB.unlocked and "Lock bars" or "Move bars", function() VB:SetUnlocked(not VB.unlocked) end)
+                        root:CreateButton("Keybind mode", function() VB:SetKeybindMode(true) end)
+                        root:CreateButton("Bar settings", function() VB:OpenBarSettings() end)
+                    end
                     root:CreateButton("VoidBars window", function() VB:OpenWindow() end)
                 end)
             else

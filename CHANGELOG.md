@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] — 2026-12-21
+
+- **A tidier Void addons panel** (the minimap button). VoidBars is one entry, **Bars & combat**, with its parts listed under it: Action bars, Party & raid frames, Nameplates, Rotation key and Gear. Click one to open its tab. The separate Gear and Rotation key lines are gone; every ON/OFF switch is as it was.
+- **VoidHub window:** the VoidBars entry is called Bars & combat and says what is in it. VoidFrames, VoidPlates, VoidSequencer and VoidGear no longer show up as addons to get once you have removed them.
+- **The panel's right-click menu** for VoidBars only offers Move bars, Keybind mode, Bar settings and Suggested spells while the Action bars part is on.
+
 ## [2.0.0] — 2026-12-21
 
 **VoidBars, VoidFrames, VoidPlates, VoidSequencer and VoidGear are one addon now.** They were always built to work together; as five addons that meant five windows, five looks and five updates to keep in step. VoidBars 2.0 is one real addon with five parts: action bars, party & raid frames, nameplates, the rotation key and gear.
