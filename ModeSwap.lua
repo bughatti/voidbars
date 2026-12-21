@@ -81,8 +81,47 @@ local function dualSpec() return GetNumSpecGroups and (GetNumSpecGroups() or 0) 
 local function specName(g) return g == 1 and "Primary" or "Secondary" end
 M.SpecNow, M.DualSpec = specNow, dualSpec
 
+-- Party frames and nameplates are part of a setup too (merge stage 6, 2026-12-21: "a Setup switches ... frames, plates,
+-- rotation together"): a copy of every setting of each part that runs inside VoidBars. A setup saved before keeps
+-- them as they are until you leave it once (nil = not part of it yet).
+local function deep(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = deep(x) end
+    return t
+end
+local PART_SETTINGS = {
+    frames = function() return VB.Frames, VB.Frames and VB.Frames.DEFAULTS, "VoidBarsFramesDB" end,
+    plates = function() return VB.Plates, VB.Plates and VB.Plates.DEFAULTS, "VoidBarsPlatesDB" end,
+}
+local function partCopy(part)
+    local mod, defaults, dbName = PART_SETTINGS[part]()
+    local live = _G[dbName]
+    if not (mod and defaults and type(live) == "table" and VB.partRunning and VB.partRunning[part]) then return nil end
+    local t = {}
+    for k in pairs(defaults) do if live[k] ~= nil then t[k] = deep(live[k]) end end
+    return t
+end
+-- put a part's saved settings back (a key the setup doesn't have goes back to its default); true when it did
+local function partApply(part, saved)
+    if type(saved) ~= "table" then return false end
+    local mod, defaults, dbName = PART_SETTINGS[part]()
+    local live = _G[dbName]
+    if not (mod and defaults and type(live) == "table" and VB.partRunning and VB.partRunning[part]) then return false end
+    for k in pairs(defaults) do live[k] = deep(saved[k]) end
+    if part == "frames" then
+        if mod.Relayout then pcall(mod.Relayout, mod) end
+        if mod.ApplyBindings then pcall(mod.ApplyBindings, mod) end   -- the cleanse squares follow showCleanse
+    elseif mod.RefreshAll then
+        pcall(mod.RefreshAll, mod, true)
+    end
+    return true
+end
+M.PartCopy, M.PartApply = partCopy, partApply   -- (tools/cmd/vbars-setups-test)
+
 function M.Snapshot()
-    local s = { saved = time(), actions = {}, gear = worn(), spec = dualSpec() and specNow() or nil }
+    local s = { saved = time(), actions = {}, gear = worn(), spec = dualSpec() and specNow() or nil,
+        frames = partCopy("frames"), plates = partCopy("plates") }
     for _, slot in ipairs(M.Slots()) do s.actions[slot] = VB.DescribeSlot(slot) or false end
     return s
 end
@@ -155,7 +194,13 @@ function M.Apply(set, keysOnly)
         end
     end
     ClearCursor()
-    return placed, cleared, pieces, missing, away
+    -- party frames and nameplates (a setup saved before they were part of one leaves them as they are)
+    local parts = {}
+    if not keysOnly then
+        if partApply("frames", set.frames) then parts[#parts + 1] = "party & raid frames" end
+        if partApply("plates", set.plates) then parts[#parts + 1] = "nameplates" end
+    end
+    return placed, cleared, pieces, missing, away, parts
 end
 
 local function db()
@@ -252,7 +297,7 @@ local function swapSpec(want, done)
 end
 
 local function putOn(target, set, note)
-    local placed, cleared, pieces, missing, away = M.Apply(set)
+    local placed, cleared, pieces, missing, away, parts = M.Apply(set)
     VoidBarsCharDB.away = next(away) and { key = target, slots = away } or nil
     -- other pieces moved too: a swap can still change a slot whose piece is away (Sol 12-07: ring A in the bank for
     -- slot 11, which held B, and B wanted in 12: 11 ends up holding 12's old ring). What the slot holds is read once
@@ -266,8 +311,8 @@ local function putOn(target, set, note)
             for slot, a in pairs(away) do if a.had == nil then a.had = w[slot] or false end end
         end)
     end
-    VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s%s."):format(label(target), placed, cleared,
-        pieces, #missing > 0 and (", not in your bags (they stay in the setup): " .. table.concat(missing, ", ")) or "",
+    VB:Print(("%s setup on: %d buttons placed, %d cleared, %d gear pieces%s%s%s."):format(label(target), placed, cleared,
+        pieces, (parts and #parts > 0) and (", " .. table.concat(parts, " and ")) or "", #missing > 0 and (", not in your bags (they stay in the setup): " .. table.concat(missing, ", ")) or "",
         note or ""))
 end
 
@@ -355,12 +400,19 @@ local function switchNow(d, target)
                 if a.had == nil or (snap.gear[slot] or false) == (a.had or false) then snap.gear[slot] = a.want end
             end
         end
+        -- a part that's off now (or its old addon runs it) keeps what the setup had for it
+        local old = d.modeSets[d.modeCur]
+        if type(old) == "table" then
+            snap.frames = snap.frames or old.frames
+            snap.plates = snap.plates or old.plates
+        end
         d.modeSets[d.modeCur] = snap
     end
     d.specMissed, d.away = nil, nil
     local set = d.modeSets[target]
     local was = d.modeCur
     d.modeCur = target
+    if VB.RefreshWindow then VB:RefreshWindow() end   -- the open window's Setup row and "saved in setup" title
     if not set then
         -- Raid, the first time: the talent spec none of your other setups uses (Vede: Dungeon, PvP and Farming all on
         -- Secondary, Primary = his raid talents). Then you set its keys and gear, and leaving saves them.

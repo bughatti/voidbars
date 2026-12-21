@@ -1076,6 +1076,7 @@ end
 do
     local pending, waitCombat
     local function Check()
+        if VB.partRunning and VB.partRunning.bars == false then pending = nil return end   -- no bars: no layout to suggest
         pending = nil
         -- uses the suggested layout = applied it (flag, or its undo profile from before the flag)
         local used = VoidBarsCharDB and (VoidBarsCharDB.suggestUsed

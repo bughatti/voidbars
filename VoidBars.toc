@@ -2,12 +2,15 @@
 ## Title: VoidBars
 ## Notes: Clean, fast action bars that take over Blizzard's in your current layout, plus bars that fill themselves with your consumables, travel and professions.
 ## Author: VoidUI
-## Version: 1.5.0
-## SavedVariables: VoidBarsDB
-## SavedVariablesPerCharacter: VoidBarsCharDB, VoidHubCharDB
+## Version: 2.0.0
+## SavedVariables: VoidBarsDB, VoidBarsFramesDB, VoidBarsPlatesDB, VoidBarsGearDB
+## SavedVariablesPerCharacter: VoidBarsCharDB, VoidHubCharDB, VoidBarsSeqDB, VoidBarsSeqCharDB, VoidBarsGearCharDB
+## OptionalDeps: VoidSequencer, VoidGear
+## LoadSavedVariablesFirst: 1
 ## IconTexture: Interface\Icons\Spell_Shadow_Shadesofdarkness
 
 VoidMove.lua
+VoidKit.lua
 CharSettings.lua
 Core.lua
 Button.lua
@@ -25,5 +28,49 @@ Suggest.lua
 BarSettings.lua
 Keybind.lua
 Options.lua
+Parts.lua
+Frames\Core.lua
+Frames\Frames.lua
+Plates\Core.lua
+Plates\Plates.lua
+Rotation\MyRotations.lua
+Rotation\VoidSequencer.lua
+Rotation\Builds.lua
+Rotation\Rotations.lua
+Rotation\Options.lua
+Rotation\RotationTest.lua
+Rotation\Minimap.lua
+Gear\Compat.lua
+Gear\StatWeights.lua
+Gear\StatWeightsData.lua [ExcludeLoadGameType camelot]
+Gear\GearScanner.lua
+Gear\ItemScorer.lua
+Gear\EffectValues.lua [ExcludeLoadGameType camelot]
+Gear\EffectValuer.lua
+Gear\LootDB.lua
+Gear\TopGearData.lua [ExcludeLoadGameType camelot]
+Gear\PrepData.lua [ExcludeLoadGameType camelot]
+Gear\Loadouts.lua
+Gear\Sources.lua
+Gear\Core.lua
+Gear\Minimap.lua
+Gear\UI.lua
+Gear\ForeverSets.lua
+Gear\ForeverUI.lua
+Gear\ForeverSetsUI.lua
+Gear\ForeverPlan.lua
+Gear\CharFrame.lua
+Gear\UpgradeAdvisor.lua
+Gear\Roster.lua
+Gear\Spares.lua
+Gear\SparesUI.lua
+Gear\Prep.lua
+MainWindow.lua
+Home.lua
+BarsTab.lua
+FramesTab.lua
+PlatesTab.lua
+RotationTab.lua
+GearTab.lua
 VoidHubBundle.lua
 Libs\VoidHub\VoidHub.xml

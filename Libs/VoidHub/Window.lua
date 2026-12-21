@@ -49,7 +49,7 @@ local ADDONS = {
       desc = "See your layer, hop to another with one click, rares up on other layers." },
     { name = "VoidSweep",      label = "Map radar",     group = 1, games = "fr", cf = 1731000, icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
       desc = "Rares, chests and campfires around you, seen by you and every Void player." },
-    { name = "VoidGear",       label = "Gear",          group = 2, games = "fr", cf = 1774945, icon = "Interface\\Icons\\INV_Chest_Plate16",
+    { name = "VoidGear",       label = "Gear",          group = 2, games = "fr", cf = 1774945, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\INV_Chest_Plate16",
       desc = "Your upgrades and where to get them." },
     { name = "VoidBags",       label = "Bags",          group = 2, games = "fr", cf = 1545029, icon = "Interface\\Icons\\INV_Misc_Bag_08",
       desc = "Bags that sort themselves, gold per hour, sell junk and repair in one click." },
@@ -64,11 +64,11 @@ local ADDONS = {
       desc = "Every ore, herb and skinning spot on your map, shared between players." },
     { name = "VoidBars",       label = "Action bars",   group = 4, games = "fr", cf = 1773764, icon = "Interface\\Icons\\INV_Misc_Gear_01",
       desc = "Action bars with smart Consumables, Travel and Professions bars." },
-    { name = "VoidSequencer",  label = "Sequencer",     group = 4, games = "fr", cf = 1773743, icon = "Interface\\Icons\\Ability_Rogue_Sprint",
+    { name = "VoidSequencer",  label = "Sequencer",     group = 4, games = "fr", cf = 1773743, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Ability_Rogue_Sprint",
       desc = "One-button rotations for every spec." },
-    { name = "VoidPlates",     label = "Nameplates",    group = 4, games = "fr", cf = 1766749, icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
+    { name = "VoidPlates",     label = "Nameplates",    group = 4, games = "fr", cf = 1766749, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Ability_Hunter_MarkedForDeath",
       desc = "Clean nameplates: who is casting, what to kick." },
-    { name = "VoidFrames",     label = "Party frames",  group = 4, games = "fr", cf = 1770185, icon = "Interface\\Icons\\Spell_Holy_PrayerOfHealing",
+    { name = "VoidFrames",     label = "Party frames",  group = 4, games = "fr", cf = 1770185, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Spell_Holy_PrayerOfHealing",
       desc = "Party and raid frames with click casting built in." },
     -- addon: the tab is part of that addon (12-02: the dungeon guide moved into VoidMap 0.4.0); its pages and quick
     -- switches keep the name "VoidDungeon", whether it's installed / on and the version are VoidMap's
@@ -98,6 +98,13 @@ local ADDONS = {
 
 local function forThisGame(a) return a.games:find(FOREVER and "f" or "r", 1, true) ~= nil end
 local function addonOf(a) return a.addon or a.name end   -- the addon the tab really is (a.addon: part of another)
+-- foldedInto + stubFrom: the tab hides only once that addon is its stub (VoidFrames 2.0 = a stub, its frames are part of
+-- VoidBars, 12-20); the full old version keeps its tab. No stubFrom: hides whenever the other addon runs.
+local function IsStub(a)
+    if not a.stubFrom then return true end
+    local ok, v = pcall(C_AddOns.GetAddOnMetadata, a.name, "Version")
+    return ok and v and (tonumber(tostring(v):match("^(%d+)")) or 0) >= a.stubFrom or false
+end
 
 ----------------------------------------------------------------------
 -- What you have: on / off / turned on (reload) / turned off (reload) / load error / not installed
@@ -231,7 +238,7 @@ local function groupsHere()
         local list = {}
         for _, a in ipairs(ADDONS) do
             if a.group == gi and forThisGame(a) and (a.cf or State(a) ~= "missing")
-                and not (a.foldedInto and State({ name = a.foldedInto }) == "on") then list[#list + 1] = a end
+                and not (a.foldedInto and State({ name = a.foldedInto }) == "on" and IsStub(a)) then list[#list + 1] = a end
         end
         if #list > 0 then out[#out + 1] = { index = gi, name = name, addons = list } end
     end

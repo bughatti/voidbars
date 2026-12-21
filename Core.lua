@@ -147,6 +147,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         VoidBarsDB.lockProbe = nil   -- the 2026-11-07 lockdown probe's data
         VoidBarsCharDB = VoidBarsCharDB or {}
         VB:MigrateSmartLists()   -- smart bar lists: account-wide -> per character (SmartBars.lua)
+        VB:OnLoadParts()        -- which parts run this session (Parts.lua)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not VB.initDone then
             VB.initDone = true
@@ -165,6 +166,12 @@ f:SetScript("OnEvent", function(_, event, arg1)
 end)
 
 function VB:Init()
+    -- the Action bars part off (Home): no bars, Blizzard's stay as they are; the options still register (the other
+    -- parts hang their pages under VoidBars' own)
+    if VB.partRunning and VB.partRunning.bars == false then
+        if self.BuildOptions then self:BuildOptions() end
+        return
+    end
     self:CreateBars()
     if self.CreateSmartBars then self:CreateSmartBars() end
     if self.BuildOptions then self:BuildOptions() end
@@ -203,6 +210,14 @@ SLASH_VOIDBARS1 = "/vbars"
 SlashCmdList.VOIDBARS = function(raw)
     raw = strtrim(raw or "")
     local msg = raw:lower()   -- commands are case-insensitive; profile names keep their case
+    -- the Action bars part off: the bar commands have no bars to work on (the window still opens)
+    local BAR_CMD = { unlock = true, move = true, lock = true, import = true, suggest = true, bind = true, kb = true,
+        bar = true, bars = true, config = true }
+    if VB.partRunning and VB.partRunning.bars == false and (BAR_CMD[msg] or msg:match("^save ") or msg:match("^restore ")
+        or msg:match("^preset ")) then
+        VB:Print("the Action bars part is off: turn it on in /vbars (Home), then reload.")
+        return
+    end
     if msg == "unlock" or msg == "move" then
         VB:SetUnlocked(true)
     elseif msg == "lock" then
@@ -221,8 +236,10 @@ SlashCmdList.VOIDBARS = function(raw)
         VB:SetKeybindMode(not VB:IsKeybindMode())
     elseif msg == "bar" or msg == "bars" or msg == "config" then
         VB:OpenBarSettings()
-    elseif VB.optionsCategory then
+    elseif msg == "options" and VB.optionsCategory then
         VB:OpenOptions()
+    else
+        VB:ToggleWindow()   -- the VoidBars window (MainWindow.lua)
     end
 end
 

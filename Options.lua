@@ -242,10 +242,10 @@ function VB:BuildOptions()
                     root:CreateButton(VB.unlocked and "Lock bars" or "Move bars", function() VB:SetUnlocked(not VB.unlocked) end)
                     root:CreateButton("Keybind mode", function() VB:SetKeybindMode(true) end)
                     root:CreateButton("Bar settings", function() VB:OpenBarSettings() end)
-                    root:CreateButton("Options", function() VB:OpenOptions() end)
+                    root:CreateButton("VoidBars window", function() VB:OpenWindow() end)
                 end)
             else
-                VB:OpenOptions()
+                VB:OpenWindow()
             end
         end,
     }

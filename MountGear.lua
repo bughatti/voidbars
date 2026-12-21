@@ -248,8 +248,12 @@ end
 local wasMounted, applyTicks = nil, 0
 function M:Tick()
     if not VoidBarsCharDB then return end
+    -- riding gear belongs to the Action bars part: off, no new swaps, but pieces swapped before still go back (a reload
+    -- while riding with the part just turned off left the riding gear on; Codex Sol 12-21)
+    local barsOff = VB.partRunning and VB.partRunning.bars == false
+    if barsOff and not next(db()) then return end
     if VoidBarsCharDB._dbgMount then VoidBarsCharDB._dbgMount, VoidBarsCharDB._dbgMountOn = nil, nil end   -- 11-22 debug log
-    local on = VB:Get("mountGear") ~= false
+    local on = not barsOff and VB:Get("mountGear") ~= false
     -- never in a battleground or arena (the user, 12-15: "we need to disable the riding speed swap in bgs"): your PvP
     -- pieces stay on. Pieces already swapped before you went in still go back (same as turning it off while riding).
     local _, where = IsInInstance()

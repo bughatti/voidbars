@@ -370,6 +370,11 @@ function VB:ImportBarLayout(def)
     cfg.enabled = def.key == "bar1" or def.kind == "pet" or def.kind == "stance" or (bf and bf:IsShown()) or false
     if not (size and minL) then return false end
     cfg.x, cfg.y, cfg.num = minL, maxT, num
+    if not cfg.enabled then
+        -- a bar Blizzard has OFF was never laid out: its buttons sit in the top-left corner (seen 12-20 on WoW Forever:
+        -- Action Bar 3 at 0, top, under the damage meter). No spot then: LayoutBar gives it a free one when it is shown.
+        cfg.x, cfg.y = nil, nil
+    end
     cfg.size = math.floor(size + 0.5)
     cfg.offsets = {}
     cfg.cols, cfg.spacing = nil, nil   -- new shape: Bar settings reads them off the offsets again
@@ -798,7 +803,8 @@ end)
 
 local fader = CreateFrame("Frame")
 local acc = 0
-fader:SetScript("OnUpdate", function(_, elapsed)
+fader:SetScript("OnUpdate", function(self, elapsed)
+    if VB.partRunning and VB.partRunning.bars == false then self:SetScript("OnUpdate", nil) return end   -- no bars to fade
     acc = acc + elapsed
     if acc < 0.05 then return end
     acc = 0

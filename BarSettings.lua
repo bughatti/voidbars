@@ -356,7 +356,12 @@ VB.BarSettingsHub = {
         ApplyLayout(bar)
     end,
     SetEnabled = function(bar, on)
-        VB:BarConfig(bar.def.key).enabled = on
+        local cfg = VB:BarConfig(bar.def.key)
+        cfg.enabled = on
+        if on and bar.def.kind ~= "smart" and VB:BarHiddenSpot(cfg, bar) then
+            cfg.x, cfg.y = nil, nil   -- LayoutBar gives it a free spot
+            VB:RunOutOfCombat("barsettings-spot", function() VB:LayoutBar(bar) end)
+        end
         if bar.def.kind == "smart" then ApplyLayout(bar) else ApplyShown(bar) end
     end,
     SetFade = function(bar, on)
@@ -364,3 +369,16 @@ VB.BarSettingsHub = {
         if not on then bar:SetAlpha(1) end
     end,
 }
+
+-- A bar turned on where nobody can see it: Blizzard's never-laid-out corner (top-left, the copy of a bar Blizzard had
+-- off) or mostly off the screen. Such a bar gets a free spot instead (12-20, laptop test: "Show this bar" on Action
+-- Bar 3 seemed to do nothing, the bar sat under the damage meter).
+function VB:BarHiddenSpot(cfg, bar)
+    if not (cfg.x and cfg.y) then return false end
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local w, h = bar:GetWidth() or 0, bar:GetHeight() or 0
+    if math.abs(cfg.x) < 1 and cfg.y > H - 60 then return true end              -- Blizzard's corner (0, 981 of ~1000)
+    local visW = math.min(cfg.x + w, W) - math.max(cfg.x, 0)
+    local visH = math.min(cfg.y, H) - math.max(cfg.y - h, 0)
+    return visW < w / 2 or visH < h / 2                                         -- less than half on screen
+end

@@ -167,7 +167,7 @@ local function Build()
     end)
     capture:SetScript("OnLeave", function() SetHovered(nil) end)
 
-    banner = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    banner = CreateFrame("Frame", "VoidBarsKeybindBanner", UIParent, "BackdropTemplate")
     banner:SetSize(420, 56)
     banner:SetPoint("TOP", 0, -110)
     banner:SetFrameStrata("DIALOG")
@@ -184,17 +184,12 @@ local function Build()
     done:SetPoint("RIGHT", -10, 0)
     done:SetText(DONE or "Done")
     done:SetScript("OnClick", function() VB:SetKeybindMode(false) end)
-    -- Esc anywhere ends the mode; every other key passes through to the game while
-    -- no button is hovered (the overlay takes keys when one is)
-    banner:EnableKeyboard(true)
-    banner:SetPropagateKeyboardInput(true)
-    banner:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            VB:SetKeybindMode(false)
-            C_Timer.After(0, function() if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end end)
-        end
-    end)
+    -- Esc anywhere ends the mode: the banner is one of the game's Esc-closes windows (UISpecialFrames), and closing it
+    -- ends the mode. Turning key propagation off inside OnKeyDown came too late on WoW Forever: Esc ended the mode AND
+    -- opened the game menu (laptop test 12-20). Every other key goes to the game while no button is hovered (the
+    -- overlay takes keys when one is).
+    tinsert(UISpecialFrames, "VoidBarsKeybindBanner")
+    banner:SetScript("OnHide", function() if active then VB:SetKeybindMode(false) end end)
     -- find the hovered button (our buttons keep their own mouse handling)
     banner:SetScript("OnUpdate", function()
         if hovered then return end   -- the overlay's OnLeave clears it
@@ -212,9 +207,6 @@ function VB:SetKeybindMode(on)
     VB.keybinding = active
     SetHovered(nil)
     banner:SetShown(active)
-    -- the Esc handler turns propagation off for its key; a combat start could have
-    -- stopped it being turned back on
-    if not InCombatLockdown() then banner:SetPropagateKeyboardInput(true) end
     self:QueueFullUpdate()   -- empty slots show while binding (Button:UpdateEmpty)
     -- bars with a show rule (combat only, ...) show while binding (VB:ShowRule)
     self:RunOutOfCombat("visibility", function() self:ApplyVisibility() end)

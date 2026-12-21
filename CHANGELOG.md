@@ -1,6 +1,42 @@
 # Changelog
 
-## 1.5.0 — 2026-12-20
+## [2.0.0] — 2026-12-21
+
+**VoidBars, VoidFrames, VoidPlates, VoidSequencer and VoidGear are one addon now.** They were always built to work together; as five addons that meant five windows, five looks and five updates to keep in step. VoidBars 2.0 is one real addon with five parts: action bars, party & raid frames, nameplates, the rotation key and gear.
+
+- **One window: `/vbars`.** A tab for each part down its right edge, one look everywhere. Every slider has a number box you can type into.
+- **Use only what you want.** The Home tab has a checkbox for every part, action bars included. A part you turn off runs nothing, and Blizzard's own version stays. A character that only used one of the old addons starts with just that part on and keeps Blizzard's action bars.
+- **Your settings come with you.** VoidFrames, VoidPlates, VoidSequencer and VoidGear 2.0 hand each character's settings to VoidBars the first time it logs in (click bindings, colors and profiles, your rotations and key, your gear plans). Keep them installed until every character that used them has logged in once, then remove them. Your commands still work: `/vframes`, `/vplates`, `/vseq`, `/vgear`.
+- **Setups switch everything together.** Dungeon, Raid, PvP and Farming now also keep your party & raid frame and nameplate settings, next to your keys 2-7 and Shift 1-7, gear and talents. Switch them from the Home tab or the rotation key's switch. Each tab's title says what the setup keeps from it.
+- **A way back from everything.** The gear panel and the rotation test open where the VoidBars window was, with a "< VoidBars" button back to your tab. Moving bars and binding keys reopen the window when you finish.
+- **WoW Forever: the gear plan looks like your character window.** Your own character wearing the plan (with its weapons), a square for every slot, the score, stats and set bonuses beside it. Start from what you wear or the best you can get from the build picker; a Plan / Worn switch shows you as you are.
+
+**Party & raid frames** (were VoidFrames):
+- **WoW Forever paladins: new clicks.** Left-click = your cleanse (Purify, then Cleanse once you learn it; target until level 8), right-click = Lay on Hands (the menu until you learn it), middle-click = target. Clicks you set yourself in the editor are never changed.
+
+**Nameplates** (were VoidPlates):
+- **Hunter's Mark you can find.** When anyone marks a mob, a big Hunter's Mark with a red arrow sits above that mob's plate, so in a pack of five you see at once which one it is.
+- **Mobs that see stealth.** An eye above the plate of a mob with a stealth detection buff: it can spot you in stealth from further away. Only mobs the game itself reports a detection buff on: some mobs (the Blackrock Depths hounds) see stealth without one, and get no eye.
+- Both can be turned off in the Nameplates tab (`/vplates`). Where the game keeps a mob's auras hidden from addons, no marker shows rather than a guess.
+
+**Rotation key** (was VoidSequencer):
+- **WoW Forever Combat rogue, solo: no stuns on bosses that are immune to them.** Target Grol the Destroyer, Lady Sevine, Archmage Allistarj or Razelikh before the pull and key 1 skips Kidney Shot, which only used up your combo points there.
+- **WoW Forever Combat rogue: the solo opener (Cheap Shot, then Kidney Shot) also runs when you're in a group with nobody else in it.** A layer hop can leave you "in a group" of one, and key 1 took that for a real group.
+- **WoW Forever Subtlety rogue: an Eviscerate side on the switch.** In Raid (and in Dungeon on Subtlety talents), left-click the switch, or press your mode key, and key 1 uses Eviscerate instead of Death Mark, Rupture and Garrote. It's for targets that are immune to those, like Elder Tangleclaw's totems. It works mid-fight, and goes back to Single Target by itself after the fight.
+- **WoW Forever Subtlety rogue (Raid, and Dungeon on Subtlety talents): Rupture stays up, and more Garrotes.** Key 1 now puts Rupture up early and renews it about when it runs out, saves its bigger finishers for Death Mark, and no longer casts Slice and Dice. It also waits for Ghostly Strike, which lets you Garrote without Stealth: before, Hemorrhage spent the energy first and it hardly ever went off.
+- **The Dungeon / PvP / Farming / Raid switch is a big square icon now,** easier to click wherever you move it. The icon shows what key 1 runs: a crosshair for Single Target, Blizzard for AoE, your faction's honor badge for PvP, the raid emblem for Raid, a pile of gold for Farming. The activity (Dungeon, Raid, PvP or Farming) sits small just above it, and ST or AoE small just below it. It works the same as before: left-click switches ST / AoE, right-click picks the activity, right-click + drag moves it. Size: Small, Medium, Large (the default) or Huge, under "Look..." in /vseq.
+- **The key press light is a border on the switch now,** not a separate square: it lights in your colour while you press key 1 and for a second after.
+- **VoidBars:** moving the switch no longer drags the PvP bar along. The bar stays where it was.
+
+**Gear** (was VoidGear):
+- **WoW Forever: a gear planner (Plan tab, or `/vgear plan`).** Plan the gear you want, slot by slot, and see it next to what you wear.
+  - **Click a slot** for every piece VoidGear knows for it at your level, best first: dungeon drops, open raids' boss drops, quest rewards, set pieces, vendor gear, your bags and what you wear. Click one to put it in. Or drop an item from your bags on a slot; right-click a slot to empty it.
+  - **Fill best** puts the best piece you can get in every slot (what you wear where nothing beats it). **From worn** starts from your gear.
+  - **Totals**: the plan's score, its stats (attack power, crit %, hit %, armor...) and its set bonuses, each next to what you wear.
+  - **Several plans** per character (dungeons, raid, PvP...), with names. Each piece says whether you have it.
+- **WoW Forever: drops from raids that aren't open are gone from Dungeon upgrades and BiS.** At level 60 they listed Molten Core, Blackwing Lair and Zul'Gurub loot, which you can't get yet. Onyxia's Lair drops now count (marked "raid"), in BiS too.
+
+**Action bars** (VoidBars 1.5, never released on its own):
 
 - **New: the Reminder bar.** Drop on it whatever you need to keep up: flasks, elixirs, food, poisons, sharpening stones, buff spells. Each button shows how long it still lasts and how many you carry, and glows softly from 5 minutes left (you set the minutes in the options). In a dungeon or raid, one you lost by dying glows too. Click to use it again; a poison or stone goes on your main hand, right-click puts it on the off hand. Nothing is suggested: it holds only what you drop on it. Any food on it shows your Well Fed time; right-click the + to add Well Fed by itself (a click eats your best food), another buff that's on you, or to take something off. Poisons and stones are recognized when they're already on your weapons; the odd one the game's data doesn't list shows its time after you've used it once. It starts on the right, level with your Consumables bar; drag its + square to move it, and it stays exactly where you put it. Something you drop on it in a fight shows when the fight ends.
 - **Moving VoidSequencer's switch no longer drags the PvP bar along.** Once you move the switch, the PvP bar keeps its own spot right above the 1-7 keys, wherever the switch goes. A PvP bar lying on top of another bar goes back to that spot by itself.
