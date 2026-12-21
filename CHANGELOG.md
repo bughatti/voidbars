@@ -28,15 +28,9 @@
 - **The key press light is a border on the switch now,** not a separate square: it lights in your colour while you press key 1 and for a second after.
 - **VoidBars:** moving the switch no longer drags the PvP bar along. The bar stays where it was.
 
-**Gear** (was VoidGear):
-- **WoW Forever: a gear planner (Plan tab, or `/vgear plan`).** Plan the gear you want, slot by slot, and see it next to what you wear.
-  - **Click a slot** for every piece VoidGear knows for it at your level, best first: dungeon drops, open raids' boss drops, quest rewards, set pieces, vendor gear, your bags and what you wear. Click one to put it in. Or drop an item from your bags on a slot; right-click a slot to empty it.
-  - **Fill best** puts the best piece you can get in every slot (what you wear where nothing beats it). **From worn** starts from your gear.
-  - **Totals**: the plan's score, its stats (attack power, crit %, hit %, armor...) and its set bonuses, each next to what you wear.
-  - **Several plans** per character (dungeons, raid, PvP...), with names. Each piece says whether you have it.
-- **WoW Forever: drops from raids that aren't open are gone from Dungeon upgrades and BiS.** At level 60 they listed Molten Core, Blackwing Lair and Zul'Gurub loot, which you can't get yet. Onyxia's Lair drops now count (marked "raid"), in BiS too.
+**Gear** (was VoidGear): everything in VoidGear 1.4.0, including the WoW Forever gear planner, now laid out like your character window (see above).
 
-**Action bars** (VoidBars 1.5, never released on its own):
+## [1.5.0] — 2026-12-20
 
 - **New: the Reminder bar.** Drop on it whatever you need to keep up: flasks, elixirs, food, poisons, sharpening stones, buff spells. Each button shows how long it still lasts and how many you carry, and glows softly from 5 minutes left (you set the minutes in the options). In a dungeon or raid, one you lost by dying glows too. Click to use it again; a poison or stone goes on your main hand, right-click puts it on the off hand. Nothing is suggested: it holds only what you drop on it. Any food on it shows your Well Fed time; right-click the + to add Well Fed by itself (a click eats your best food), another buff that's on you, or to take something off. Poisons and stones are recognized when they're already on your weapons; the odd one the game's data doesn't list shows its time after you've used it once. It starts on the right, level with your Consumables bar; drag its + square to move it, and it stays exactly where you put it. Something you drop on it in a fight shows when the fight ends.
 - **Moving VoidSequencer's switch no longer drags the PvP bar along.** Once you move the switch, the PvP bar keeps its own spot right above the 1-7 keys, wherever the switch goes. A PvP bar lying on top of another bar goes back to that spot by itself.
