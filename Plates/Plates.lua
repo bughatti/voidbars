@@ -325,8 +325,22 @@ local function IsTarget(f)
     return f.plate ~= nil and f.plate == C_NamePlate.GetNamePlateForUnit("target")
 end
 
+-- WoW Forever names are a first name AND a surname: UnitName returns them as two values, and Blizzard's own
+-- nameplates join them (Camelot NameUtil.FormatUnitNameForDisplay: name .. separator .. surname). We showed only the
+-- first (CurseForge comment 12-16: "players second name isn't showing"). On retail the second value is a realm:
+-- left off, as before. A secret name (the game hides who it is) is shown as it comes, never joined.
+local FOREVER = (select(4, GetBuildInfo()) or 0) < 100000
+local SEP = (Constants and Constants.CharacterNameSeparatorConsts and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR) or " "
+local function displayName(unit)
+    local name, surname = UnitName(unit)
+    if FOREVER and surname and surname ~= "" and not sec(name) and not sec(surname) and UnitIsPlayer(unit) then
+        return name .. SEP .. surname
+    end
+    return name
+end
+
 local function UpdateName(f)
-    f.name:SetText(UnitName(f.unit))
+    f.name:SetText(displayName(f.unit))
     -- box hugs the text (capped at the plate width), so the level / elite icon
     -- anchored to its left edge sit right next to the name. A secret name
     -- (instances) can't be measured: keep the full-width box then.
@@ -870,7 +884,7 @@ local function UpdateCombo(f)
     cp:SetSize(mx * s + (mx - 1) * gap, s)
     cp:Show()
 end
-VP._test = { CreatePlate = function() return CreatePlate() end, UpdateCombo = UpdateCombo }   -- (tools/cmd/vplates-combo-test)
+VP._test = { CreatePlate = function() return CreatePlate() end, UpdateCombo = UpdateCombo, DisplayName = displayName }   -- (tools/cmd/vplates-combo-test)
 
 local function FullUpdate(f)
     UpdateName(f); UpdateHealth(f); UpdateColor(f); UpdateSelection(f)

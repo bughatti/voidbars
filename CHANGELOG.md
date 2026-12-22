@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.2] — 2026-12-21
+
+- **WoW Forever, fixed: nameplates show a player's whole name.** Forever names have a first name and a surname; the nameplates showed only the first. They now show both, the way Blizzard's own nameplates do. Mobs and retail are unchanged. (Thanks for the report on CurseForge.)
+- **Gear, level 60 rogues: hit is worth what it does for you.** Past about 8% hit your abilities stop missing, but auto attacks keep missing until much higher when you use two weapons (about 27%). Gear scores now count hit at full value under 8%, half from there up to that cap, and nothing past it (with one weapon, nothing past 8%). This changes the upgrade arrows, auction deals and the gear plan.
+
 ## [2.0.1] — 2026-12-21
 
 - **A tidier Void addons panel** (the minimap button). VoidBars is one entry, **Bars & combat**, with its parts listed under it: Action bars, Party & raid frames, Nameplates, Rotation key and Gear. Click one to open its tab. The separate Gear and Rotation key lines are gone; every ON/OFF switch is as it was.

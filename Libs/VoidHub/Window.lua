@@ -31,7 +31,50 @@ local Backdrop, Button, Tab = K.Box, K.Button, K.Tab
 -- A section's panel is built once, the first time it's opened, and kept (its scroll and search stay).
 ----------------------------------------------------------------------
 ns.Pages = {}
-function ns.RegisterPage(addon, def) ns.Pages[addon] = def end
+-- One panel per section, lent to whichever window shows it (VoidHub 24, 2026-12-21): the VoidMap window shows the
+-- Quests / GPS / Dungeons pages too. Pages keep their panel in a file-level local (Quests.lua's P, Travel.lua's GP),
+-- so building a second copy would leave the first one stale. Each build(host) now returns a small holder; the real
+-- panel is built the first time any holder shows and moves into whichever holder shows it (hidden, then shown: its
+-- OnShow redraws it). Sections given as a function (VoidProf: one per profession) are left as they are.
+local function Shared(build)
+    local panel
+    local holders = {}
+    local function moveTo(h)
+        if panel:GetParent() ~= h then
+            panel:SetParent(h)
+            panel:ClearAllPoints()
+            panel:SetAllPoints(h)
+        end
+        panel:Hide()
+        panel:Show()
+    end
+    return function(host)
+        local h = CreateFrame("Frame", nil, host)
+        h:SetAllPoints()
+        holders[#holders + 1] = h
+        h:SetScript("OnShow", function(self)
+            if not panel then panel = build(self) end
+            moveTo(self)
+        end)
+        -- the same page open in both windows: when the one holding the panel closes, it goes back to the other one
+        -- still showing (else that one stayed empty; Codex Sol 12-21)
+        h:SetScript("OnHide", function(self)
+            if not panel or panel:GetParent() ~= self then return end
+            for _, o in ipairs(holders) do
+                if o ~= self and o:IsVisible() then moveTo(o) return end
+            end
+        end)
+        return h
+    end
+end
+function ns.RegisterPage(addon, def)
+    if type(def) == "table" and type(def.sections) == "table" then
+        for _, s in ipairs(def.sections) do
+            if type(s) == "table" and s.build and not s.shared then s.build = Shared(s.build); s.shared = true end
+        end
+    end
+    ns.Pages[addon] = def
+end
 
 ----------------------------------------------------------------------
 -- The public Void addons (CurseForge's list: tools/cmd/upload-curseforge). games: f = Forever, r = retail.
@@ -39,10 +82,12 @@ function ns.RegisterPage(addon, def) ns.Pages[addon] = def end
 ----------------------------------------------------------------------
 local GROUPS = { "Questing and travel", "Gear and gold", "Professions", "Combat", "Dungeons and raids", "PvP and groups", "Other" }
 local ADDONS = {
-    { name = "VoidQuest",      label = "Quests",        group = 1, games = "fr", cf = 1786400, icon = "Interface\\Icons\\INV_Misc_Book_08",
-      desc = "Quest helper: what you can do now, a quest book of every quest, where each one starts and what it needs first." },
-    { name = "VoidGPS",        label = "GPS",           group = 1, games = "fr", cf = 1789975, icon = "Interface\\Icons\\INV_Misc_Map_01",
-      desc = "Type a place, an NPC or a service: a route along roads, flight paths, boats and zeppelins." },
+    -- part of VoidMap from VoidQuest 1.0 (the stub; hostFrom)
+    { name = "VoidQuest",      label = "Quests",        group = 1, games = "fr", cf = 1786400, addon = "VoidMap", hostFrom = 1, icon = "Interface\\Icons\\INV_Misc_Book_08",
+      desc = "Quest helper: what you can do now, a quest book of every quest, where each one starts and what it needs first. Part of VoidMap." },
+    -- part of VoidMap from VoidGPS 2.0 (the stub; hostFrom): its state, version and switch are VoidMap's then
+    { name = "VoidGPS",        label = "GPS",           group = 1, games = "fr", cf = 1789975, addon = "VoidMap", hostFrom = 2, icon = "Interface\\Icons\\INV_Misc_Map_01",
+      desc = "Type a place, an NPC or a service: a route along roads, flight paths, boats and zeppelins. Part of VoidMap." },
     { name = "VoidMap",        label = "World map",     group = 1, games = "fr", cf = 1789971, icon = "Interface\\Icons\\INV_Misc_Map02",
       desc = "The world map in a Void window, your quests beside it." },
     { name = "VoidLayer",      label = "Layers",        group = 1, games = "f",  cf = 1794524, icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
@@ -97,7 +142,15 @@ local ADDONS = {
 }
 
 local function forThisGame(a) return a.games:find(FOREVER and "f" or "r", 1, true) ~= nil end
-local function addonOf(a) return a.addon or a.name end   -- the addon the tab really is (a.addon: part of another)
+-- the addon the tab really is (a.addon: part of another). hostFrom: only from that version of the old addon on (its
+-- stub); while the old full addon is installed the tab is still that addon
+local function addonOf(a)
+    if a.addon and a.hostFrom then
+        local ok, v = pcall(C_AddOns.GetAddOnMetadata, a.name, "Version")
+        if ok and v and (tonumber(tostring(v):match("^(%d+)")) or 0) < a.hostFrom then return a.name end
+    end
+    return a.addon or a.name
+end
 -- foldedInto + stubFrom: the tab hides only once that addon is its stub (VoidFrames 2.0 = a stub, its frames are part of
 -- VoidBars, 12-20); the full old version keeps its tab. No stubFrom: hides whenever the other addon runs.
 local function IsStub(a)
@@ -414,9 +467,9 @@ AboutBody = function(c, a, st, def)
         b:SetScript("OnClick", fn)
         return b
     end
-    if a.addon then
+    if addonOf(a) ~= a.name then
         -- part of another addon: turning it off here would turn that whole addon off
-        text(c, ("|cff8c8c9ePart of %s: it is on while %s is.|r"):format(a.addon, a.addon), "GameFontHighlightSmall", 20, 18, W - 80, "BOTTOMLEFT")
+        text(c, ("|cff8c8c9ePart of %s: it is on while %s is.|r"):format(addonOf(a), addonOf(a)), "GameFontHighlightSmall", 20, 18, W - 80, "BOTTOMLEFT")
     elseif st == "on" then
         local b = button("Turn off", 100, function()
             if InCombatLockdown() then print("|cff00c7ffVoidHub|r: after combat."); return end

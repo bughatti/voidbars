@@ -48,7 +48,7 @@ function SW:GetCurrent()
     local _, class = UnitClass("player")
     if VG.IS_FOREVER then
         local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
-        if (UnitLevel("player") or 0) >= maxLvl and self.foreverMax[class] then return self.foreverMax[class] end
+        if (UnitLevel("player") or 0) >= maxLvl and self.foreverMax[class] then return self:HitAdjusted(self.foreverMax[class]) end
         return self.forever[class] or self.forever.WARRIOR
     end
 
@@ -137,6 +137,61 @@ SW.foreverMax = {
         weights = { Strength = 0.5, Stamina = 0.1, AttackPower = 0.5, DPS = 3.0, Armor = 0.005,
                     CritPct = 12, HastePct = 10, HitPct = 12, WeaponSkill = 1.5, DodgePct = 1 } },
 }
+
+----------------------------------------------------------------------
+-- Hit past the caps (the user, 2026-12-21: "fix the hit weight"). Against a raid boss (3 levels up, 300 weapon skill)
+-- classic rules give two caps: ~8% for abilities (yellow) and ~27% for auto attacks while dual wielding (white; with one
+-- weapon the 8% is the only one). Measured on Vede's own logs 12-18..12-21 at 13.8% hit: abilities missed 0.0% on raid
+-- bosses, white swings 12.9% (27 - 13.8 = 13.2). So past 8% a point of hit only helps the white swings: half its worth;
+-- past the white cap it's worth nothing. Hit = GetCombatRatingBonus(CR_HIT_MELEE) + GetHitModifier() (Forever's sheet). A copy
+-- per state, cached.
+----------------------------------------------------------------------
+SW.YELLOW_CAP, SW.WHITE_CAP_DW = 8, 27
+local function dualWielding()
+    local has = (C_PaperDollInfo and C_PaperDollInfo.OffhandHasWeapon) or OffhandHasWeapon
+    if has then
+        local ok, v = pcall(has)
+        if ok then return v and true or false end
+    end
+    local id = GetInventoryItemID and GetInventoryItemID("player", 17)
+    if not id then return false end
+    local classID = C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+    return classID == 2   -- a weapon in the off hand (Enum.ItemClass.Weapon)
+end
+function SW:HitState()
+    -- melee hit as Forever's own character sheet adds it up (Camelot/PaperDollFrameStats.lua): rating + modifier
+    local ok, mod = pcall(GetHitModifier or function() return nil end)
+    mod = ok and tonumber(mod) or nil
+    local rating = 0
+    if GetCombatRatingBonus and CR_HIT_MELEE then
+        local ok2, r = pcall(GetCombatRatingBonus, CR_HIT_MELEE)
+        rating = ok2 and tonumber(r) or 0
+    end
+    local hit = mod and (mod + rating) or nil
+    if not hit then return "full", nil end
+    local white = dualWielding() and self.WHITE_CAP_DW or self.YELLOW_CAP
+    if hit >= white then return "none", hit end
+    if hit >= self.YELLOW_CAP then return "half", hit end
+    return "full", hit
+end
+local hitCopies = setmetatable({}, { __mode = "k" })
+function SW:HitAdjusted(preset)
+    local state = self:HitState()
+    if state == "full" or not (preset.weights and preset.weights.HitPct) then return preset end
+    hitCopies[preset] = hitCopies[preset] or {}
+    local c = hitCopies[preset][state]
+    if not c then
+        local w = {}
+        for k, v in pairs(preset.weights) do w[k] = v end
+        w.HitPct = state == "half" and preset.weights.HitPct / 2 or 0
+        c = {}
+        for k, v in pairs(preset) do c[k] = v end
+        c.weights = w
+        c.label = preset.label .. (state == "half" and " · past the ability hit cap" or " · past the hit cap")
+        hitCopies[preset][state] = c
+    end
+    return c
+end
 
 ----------------------------------------------------------------------
 -- Set the active preset by key
