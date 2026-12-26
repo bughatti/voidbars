@@ -736,7 +736,12 @@ local DEFAULTS = {
 		-- Solo (no group): VS.SoloRotation picks d.solo instead (Combat only: a talent set with its own dungeon rotation,
 		-- Mutilate or Subtlety, keeps it). Cheap Shot on EVERY press, so a press out of range in Stealth can't move key 1
 		-- past the opener; no Ambush (the user: Cheap Shot opens solo). Rebuilt when you join or leave a group.
-		rev = 13,
+		-- rev 14 (2026-12-22, the user: "yes make the key change", after "why does my dps suck"). His logs (12-21 + 12-22,
+		-- 183 fights): one finisher per 4.2-7.4 builders, ranked Combat rogues ~3. Replaying layouts through those fights
+		-- (~/forever-sim/keyorder.js, calibrated: replay 310 vs real 302 dps, 3.5% of strikes dodged): dropping the plain
+		-- Sinister Strike press +6.9% but it is the zero-point stall breaker (rev 9); a 2nd press of the first order
+		-- (plain strike 1 of 6, like the AoE side's two) +5.6% and keeps it. So st gets that 2nd order press.
+		rev = 14,
 		stealthReset = true,
 		solo = {
 			st = {
@@ -788,6 +793,7 @@ local DEFAULTS = {
 			{ FOREVER_ROGUE_STEALTH, "Shank" },
 			{ "Riposte", FOREVER_ROGUE_CORE },
 			{ "Cold Blood", "Backstab" },
+			{ "Ambush", FOREVER_ROGUE_STEALTH, FOREVER_ROGUE_OPEN },   -- rev 14: the first order twice
 			{ "Sinister Strike" },
 		},
 		aoe = {
@@ -854,10 +860,16 @@ local DEFAULTS = {
 		-- not an import string: writing a Forever string offline would mean guessing the
 		-- client's node order. Assumes 5 points per row like Classic; the stager skips
 		-- anything still gated and comes back to it on the next pick.
+		-- 2026-12-22, the user: "the intent is to have the best for options, not so many because some worked somewhere
+		-- over others". ONE build per job, each the measured best for it (vs the average of its content, talents at log
+		-- time): leveling, dungeons + PvP (Combat 21/30/0), raids + farming (Subtlety 12/8/31). Removed: both battleground
+		-- Subtlety sets, Farming 8/12/31, Mutilate 31/19/1 (raids 95.9%, dungeons ~100%) and Combat 16/35/0 (raids 91.9%,
+		-- dungeons 112.9%): none was best anywhere. Their key-1 rotations stay (they follow the talents you have).
+		-- Every build here is row-checked by tools/cmd/vseq-pvp-test (5 points per row, like Classic).
 		builds = {
 			-- Works with any weapon: the rotation is Sinister Strike (any weapon), and Hack and
 			-- Slash pays out per weapon type (user isn't trained in swords, 2026-11-05).
-			{ name = "Combat (leveling + world PvP)", build = {
+			{ name = "Combat (leveling)", build = {
 				{ 105741, 2 },   -- Efficient Strikes: Sinister Strike -5 energy
 				{ 105708, 3 },   -- Coup de Grace: Eviscerate +20%
 				{ 105737, 3 },   -- Precision: +3% hit (dual wield misses a lot)
@@ -879,197 +891,11 @@ local DEFAULTS = {
 				{ 105722, 5 },   -- Malice (Assassination): +5% crit
 				{ 105721, 3 },   -- Ruthlessness: finishers may add a combo point
 			} },
-			-- The user, 2026-11-27 (dual spec bought, "you build it in seq and i select while i am on my secondary
-			-- build"): the battleground Sub daggers set real Forever rogues run. Measured: 37 level-60 Sub sets
-			-- (our BG logs -> Blizzard's profile API, every talent set); this exact 16/7/28 is the most common (5
-			-- players, among them the one with the most honorable kills, 121 of 192 BGs won). Pick it while the
-			-- second talent set is active: it fills the active set. Rows open at 5 points per row, so each tree is
-			-- listed row by row; Subtlety first. Key 1's PvP rotation switches to Hemorrhage with it (pvpWhen).
-			{ name = "Subtlety daggers (battlegrounds)", build = {
-				{ 105760, 3 },   -- Opportunity (row 1)
-				{ 105761, 2 },   -- Master of Deception
-				{ 105745, 2 },   -- Dirty Deeds (row 2)
-				{ 105749, 3 },   -- Improved Ambush
-				{ 105757, 2 },   -- Dirty Tricks
-				{ 105756, 1 },   -- Camouflage
-				{ 105743, 1 },   -- Premeditation (row 3)
-				{ 105752, 3 },   -- Serrated Blades (opens Hemorrhage)
-				{ 105755, 3 },   -- Initiative
-				{ 105754, 1 },   -- Ghostly Strike (row 4)
-				{ 105753, 2 },   -- Elusiveness
-				{ 110867, 1 },   -- Quick Getaway (needs Dirty Tricks)
-				{ 105748, 1 },   -- Hemorrhage (row 5)
-				{ 105746, 1 },   -- Preparation
-				{ 105747, 2 },   -- Heightened Senses
-				{ 105722, 5 },   -- Malice (Assassination row 1)
-				{ 105742, 3 },   -- Improved Gouge
-				{ 105717, 2 },   -- Improved Expose Armor (row 2)
-				{ 105716, 2 },   -- Lethality (row 3, needs Malice)
-				{ 105720, 2 },   -- Vigor
-				{ 105718, 1 },   -- Blood Splatter
-				{ 105715, 1 },   -- Cold Blood (row 4)
-				{ 105708, 3 },   -- Coup de Grace (Combat row 1)
-				{ 105741, 2 },   -- Efficient Strikes
-				{ 105732, 2 },   -- Improved Sprint (row 2)
-			} },
-			-- The user, 2026-12-01 ("in a 15 min bg having to wait 5 min in between all of them, i have 0
-			-- survivability"): the same set with Endurance 2 (Forever: Sprint + Evasion cooldown -60%, so 5 min -> 2 min).
-			-- Real Sub rogues who win run it: 16/12/23 (89 of 134 won, Ruthlessness 3 + Endurance 2), 15/12/24 (71 of 117).
-			-- Paid for by talents his play never uses: Improved Ambush 3 (key 1 has no Ambush; 0 casts in 93 min of BGs),
-			-- Improved Expose Armor 2 + Blood Splatter 1 (0 Expose Armor / Rupture / Garrote) -> Ruthlessness 3 (finishers,
-			-- Kidney Shot too, 60% to give a point back), Quick Getaway 1 (Sap speed), Heightened Senses 2 -> 1.
-			-- Combat gets Deflection 3 (+6% parry) to open row 3. Row gates checked by tools/cmd/vseq-pvp-test.
-			{ name = "Subtlety daggers (battlegrounds, survival)", build = {
-				{ 105760, 3 },   -- Opportunity (row 1)
-				{ 105761, 2 },   -- Master of Deception
-				{ 105745, 2 },   -- Dirty Deeds (row 2)
-				{ 105757, 2 },   -- Dirty Tricks
-				{ 105756, 1 },   -- Camouflage
-				{ 105743, 1 },   -- Premeditation (row 3)
-				{ 105752, 3 },   -- Serrated Blades (opens Hemorrhage)
-				{ 105755, 3 },   -- Initiative
-				{ 105754, 1 },   -- Ghostly Strike (row 4)
-				{ 105753, 2 },   -- Elusiveness (Vanish + Blind -90 s)
-				{ 105748, 1 },   -- Hemorrhage (row 5)
-				{ 105746, 1 },   -- Preparation
-				{ 105747, 1 },   -- Heightened Senses
-				{ 105722, 5 },   -- Malice (Assassination row 1)
-				{ 105742, 3 },   -- Improved Gouge
-				{ 105721, 3 },   -- Ruthlessness (row 2)
-				{ 105716, 2 },   -- Lethality (row 3, needs Malice)
-				{ 105720, 2 },   -- Vigor
-				{ 105715, 1 },   -- Cold Blood (row 4)
-				{ 105708, 3 },   -- Coup de Grace (Combat row 1)
-				{ 105741, 2 },   -- Efficient Strikes
-				{ 105732, 2 },   -- Improved Sprint (row 2)
-				{ 105738, 3 },   -- Deflection
-				{ 105736, 2 },   -- Endurance (row 3: Sprint + Evasion cooldown -60%)
-			} },
-			-- The user, 2026-12-03 ("lets add it to seq for me to select and name it farming"): one set for battlegrounds
-			-- AND the pickpocket gold farm (BRD), on the second talent set; the first stays Combat for dungeons. Planned
-			-- from the live tree (every rank's tooltip read in game, VoidPick's talent dump): two Saps (Quick Getaway 1:
-			-- rank 1 already gives the second Sap, rank 2 only more speed), stealth 15% less slow (Camouflage 3), seen as 3
-			-- levels higher (Master of Deception 3), Opportunity 5, Heightened Senses 2, and Death Mark (row 7, 30 points in
-			-- Subtlety; Coup de Grace adds 20% to it). Paid for by Cold Blood, Lethality, Vigor and Improved Gouge.
-			-- Escapes kept: Endurance, Improved Sprint, Elusiveness, Preparation. 8/12/31.
-			{ name = "Farming", build = {
-				{ 105760, 5 },   -- Opportunity (row 1)
-				{ 105761, 3 },   -- Master of Deception
-				{ 105745, 2 },   -- Dirty Deeds (row 2)
-				{ 105757, 2 },   -- Dirty Tricks (Sap / Blind half price)
-				{ 105756, 3 },   -- Camouflage (stealth speed, cooldown)
-				{ 105743, 1 },   -- Premeditation (row 3)
-				{ 105752, 3 },   -- Serrated Blades (opens Hemorrhage)
-				{ 105755, 3 },   -- Initiative
-				{ 105754, 1 },   -- Ghostly Strike (row 4)
-				{ 105753, 2 },   -- Elusiveness (Vanish + Blind -90 s)
-				{ 110867, 1 },   -- Quick Getaway (a second Sap; needs Dirty Tricks)
-				{ 105748, 1 },   -- Hemorrhage (row 5)
-				{ 105746, 1 },   -- Preparation
-				{ 105747, 2 },   -- Heightened Senses
-				{ 110866, 1 },   -- Death Mark (row 7, the 31st Subtlety point; needs Preparation)
-				{ 105722, 5 },   -- Malice (Assassination row 1)
-				{ 105721, 3 },   -- Ruthlessness (row 2)
-				{ 105708, 3 },   -- Coup de Grace (Combat row 1: Eviscerate and Death Mark +20%)
-				{ 105741, 2 },   -- Efficient Strikes
-				{ 105732, 2 },   -- Improved Sprint (row 2)
-				{ 105738, 3 },   -- Deflection
-				{ 105736, 2 },   -- Endurance (row 3)
-			} },
-			-- The user, 2026-12-05 ("build my seq and bars for this build, i will be doing dungeons today"): daggers for
-			-- dungeons and raids on the FIRST talent set (in place of Combat swords; the second stays Farming). 31/19/1
-			-- Mutilate, the research of 12-03: the most common dagger PvE set among real level-60 Forever rogues
-			-- (Blizzard's profile API: 18 of the 41 Mutilate rogues run 31/19/1, 5 of them talent for talent like this),
-			-- the live tooltips (Puncturing Wounds, Opportunity, Lethality, Cold Blood all name Mutilate) and the best
-			-- guide's raid set agree. One change from those 5: Efficient Strikes 2 (cheaper Sinister Strike / Hemorrhage,
-			-- nothing for Mutilate) -> Lightning Reflexes 2 (+2% dodge). Precision 3 is the measured one: 0 special-attack
-			-- misses in 7,406 tries with it, up to 4.7% without against level 61-62 bosses. Row by row (5 points a row).
-			-- Key 1 runs the Mutilate rotation by itself once Mutilate is learned (d.dungeonWhen).
-			{ name = "Mutilate daggers (dungeons + raids)", build = {
-				{ 105722, 5 },   -- Malice: +5% crit (Assassination row 1)
-				{ 105721, 3 },   -- Ruthlessness: finishers 60% to give a point back (row 2)
-				{ 105739, 3 },   -- Improved Slice and Dice: +45% duration
-				{ 105716, 2 },   -- Lethality: Mutilate / Eviscerate... crit damage +20% (row 3, needs Malice)
-				{ 105720, 1 },   -- Vigor: +5 Energy
-				{ 105718, 1 },   -- Blood Splatter: Garrote +9 s, Rupture +6 s
-				{ 105715, 1 },   -- Cold Blood: next Mutilate or Eviscerate crits (row 4; key 1, on cooldown)
-				{ 105714, 3 },   -- Vile Poisons: poisons +12%
-				{ 105713, 2 },   -- Improved Poisons: +4% to apply
-				{ 113633, 5 },   -- Relentless Strikes: 5-point finishers give 25 Energy back (row 5)
-				{ 105712, 1 },   -- Venom: Shank makes poisons +30% for 6 s (opens Mutilate)
-				{ 105710, 3 },   -- Seal Fate: a crit with Mutilate gives an extra point (row 6)
-				{ 105709, 1 },   -- Mutilate (row 7, the 31st Assassination point)
-				{ 105708, 3 },   -- Coup de Grace: Eviscerate +20% (Combat row 1)
-				{ 113398, 2 },   -- Lightning Reflexes: +2% dodge
-				{ 105719, 3 },   -- Puncturing Wounds: Mutilate crit +15% (row 2)
-				{ 105737, 3 },   -- Precision: +3% hit
-				{ 105736, 2 },   -- Endurance: Sprint / Evasion cooldown -60% (row 3)
-				{ 105759, 2 },   -- Composure
-				{ 108100, 1 },   -- Flawless Execution: Eviscerate -15 Energy (row 4)
-				{ 105730, 3 },   -- Aggression: Eviscerate +15%
-				{ 105760, 1 },   -- Opportunity: Mutilate / Garrote +4% (Subtlety row 1)
-			} },
-			-- 2026-12-10: Subtlety for raids, the single most common build of the Subtlety rogues in the top players' raid
-			-- fights (Hyjal Summit + Barrow Deeps): 12/8/31 is the split of 179 of their 194 players (92%), and this exact set
-			-- is the most common one (32 players; the next, 28, takes Improved Expose Armor 2 + Lethality 1 in place of
-			-- Improved Slice and Dice 3). Key 1 runs the Subtlety raid rotation with it (Hemorrhage known, see SUB_RAID_ORDER).
-			-- Subtlety row by row first (Hemorrhage at 22 points, Boot Knife, Death Mark), then Assassination, then Combat.
-			{ name = "Subtlety (raids)", build = {
-				{ 105760, 5 },   -- Opportunity: Garrote / Backstab / Ambush +20% (Subtlety row 1)
-				{ 105761, 2 },   -- Master of Deception
-				{ 105745, 2 },   -- Dirty Deeds: Garrote from the front, -20 Energy (row 2)
-				{ 105757, 2 },   -- Dirty Tricks
-				{ 105756, 1 },   -- Camouflage
-				{ 105743, 1 },   -- Premeditation (row 3; key 1, on cooldown)
-				{ 105752, 3 },   -- Serrated Blades: ignore 9% armor, Rupture +30% (opens Hemorrhage)
-				{ 105755, 3 },   -- Initiative: Garrote gives a second point
-				{ 105754, 1 },   -- Ghostly Strike (row 4; Garrote without Stealth for 7 s)
-				{ 105753, 2 },   -- Elusiveness
-				{ 110867, 1 },   -- Quick Getaway (needs Dirty Tricks)
-				{ 105748, 1 },   -- Hemorrhage (row 5)
-				{ 105746, 1 },   -- Preparation
-				{ 105750, 5 },   -- Boot Knife: Shank gives 2 points (row 6)
-				{ 110866, 1 },   -- Death Mark (row 7, the 31st point; needs Preparation)
-				{ 105722, 5 },   -- Malice: +5% crit (Assassination row 1)
-				{ 105721, 3 },   -- Ruthlessness: finishers 60% to give a point back (row 2)
-				{ 105739, 3 },   -- Improved Slice and Dice: +45% duration
-				{ 105718, 1 },   -- Blood Splatter: Rupture +6 s, Garrote +9 s (row 3)
-				{ 105708, 3 },   -- Coup de Grace: Eviscerate and Death Mark +20% (Combat row 1)
-				{ 105741, 2 },   -- Efficient Strikes: Hemorrhage -5 Energy
-				{ 105737, 3 },   -- Precision: +3% hit (row 2)
-			} },
-			-- 2026-12-10: Combat for raids, the most common build of the Combat rogues in the top players' raid fights (43 of
-			-- 125; 16/35/0 is 53% of them, 21/30/0 the rest). Their play matches the sword rotation above (per minute:
-			-- Sinister Strike 18.8, Shank 6.0, Eviscerate 2.7 at 4-5 points, Slice and Dice 2.6 at 1-2 points, Blade Flurry
-			-- and Adrenaline Rush on cooldown: those two stay on your keys). Combat row by row first.
-			{ name = "Combat (raids)", build = {
-				{ 105708, 3 },   -- Coup de Grace (Combat row 1)
-				{ 105741, 2 },   -- Efficient Strikes: Sinister Strike -5 Energy
-				{ 105737, 3 },   -- Precision (row 2)
-				{ 105738, 1 },   -- Deflection
-				{ 105732, 2 },   -- Improved Sprint
-				{ 105736, 2 },   -- Endurance (row 3)
-				{ 105759, 2 },   -- Composure
-				{ 105730, 3 },   -- Aggression (row 4)
-				{ 105726, 2 },   -- Weapon Expertise (needs Precision)
-				{ 108100, 1 },   -- Flawless Execution
-				{ 105727, 5 },   -- Hack and Slash (row 5)
-				{ 105728, 1 },   -- Blade Flurry
-				{ 113635, 2 },   -- Dual Wield Specialization
-				{ 105740, 5 },   -- Flash of Steel: Shank +15 Energy, 2 s shorter cooldown (row 6)
-				{ 105724, 1 },   -- Adrenaline Rush (row 7; needs Blade Flurry)
-				{ 105722, 5 },   -- Malice (Assassination row 1)
-				{ 105721, 3 },   -- Ruthlessness (row 2)
-				{ 105739, 3 },   -- Improved Slice and Dice
-				{ 105716, 2 },   -- Lethality (row 3, needs Malice)
-				{ 105720, 2 },   -- Vigor
-				{ 105715, 1 },   -- Cold Blood (row 4)
-			} },
 			-- 2026-12-13: Combat for dungeons and PvP, 21/30/0 (the user: "i thought combat is going to be for dungeons/pvp").
 			-- MEASURED: level-60 dungeons vs the dungeon average (talents at log time), 21/30/0 115.0% vs 16/35/0 112.9%; the
 			-- 195 level-60 rogues highest on the voidscout.io Forever PvP board carry the two equally (38 / 38) and no
-			-- PvP-only Combat build. This exact set is the 2nd most common Combat build in the top raid fights (67 of 238
-			-- players). Against "Combat (raids)": Vile Poisons 4 + Venom in place of Hack and Slash 4 + Adrenaline Rush.
+			-- PvP-only Combat build. Best measured in dungeons of every rogue build (Mutilate ~100%, Subtlety 86.4%). Against
+			-- 16/35/0: Vile Poisons 4 + Venom in place of Hack and Slash 4 + Adrenaline Rush.
 			-- Combat row by row first, then Assassination.
 			{ name = "Combat (dungeons + PvP)", build = {
 				{ 105708, 3 },   -- Coup de Grace (Combat row 1)
@@ -1094,6 +920,37 @@ local DEFAULTS = {
 				{ 105714, 4 },   -- Vile Poisons: poisons +16% (row 4)
 				{ 105715, 1 },   -- Cold Blood
 				{ 105712, 1 },   -- Venom (row 5)
+			} },
+			-- 2026-12-10: Subtlety for raids, the single most common build of the Subtlety rogues in the top players' raid
+			-- fights (Hyjal Summit + Barrow Deeps): 12/8/31 is the split of 179 of their 194 players (92%), and this exact set
+			-- is the most common one (32 players; the next, 28, takes Improved Expose Armor 2 + Lethality 1 in place of
+			-- Improved Slice and Dice 3). Key 1 runs the Subtlety raid rotation with it (Hemorrhage known, see SUB_RAID_ORDER).
+			-- Best measured in raids: 105.1% of the boss average (Combat 21/30/0 100.6%, Mutilate 95.9%, Combat 16/35/0 91.9%).
+			-- Farming too (the user, 2026-12-14: "i may go after a boss or 2 and ignore groups of mobs").
+			-- Subtlety row by row first (Hemorrhage at 22 points, Boot Knife, Death Mark), then Assassination, then Combat.
+			{ name = "Subtlety (raids + farming)", build = {
+				{ 105760, 5 },   -- Opportunity: Garrote / Backstab / Ambush +20% (Subtlety row 1)
+				{ 105761, 2 },   -- Master of Deception
+				{ 105745, 2 },   -- Dirty Deeds: Garrote from the front, -20 Energy (row 2)
+				{ 105757, 2 },   -- Dirty Tricks
+				{ 105756, 1 },   -- Camouflage
+				{ 105743, 1 },   -- Premeditation (row 3; key 1, on cooldown)
+				{ 105752, 3 },   -- Serrated Blades: ignore 9% armor, Rupture +30% (opens Hemorrhage)
+				{ 105755, 3 },   -- Initiative: Garrote gives a second point
+				{ 105754, 1 },   -- Ghostly Strike (row 4; Garrote without Stealth for 7 s)
+				{ 105753, 2 },   -- Elusiveness
+				{ 110867, 1 },   -- Quick Getaway (needs Dirty Tricks)
+				{ 105748, 1 },   -- Hemorrhage (row 5)
+				{ 105746, 1 },   -- Preparation
+				{ 105750, 5 },   -- Boot Knife: Shank gives 2 points (row 6)
+				{ 110866, 1 },   -- Death Mark (row 7, the 31st point; needs Preparation)
+				{ 105722, 5 },   -- Malice: +5% crit (Assassination row 1)
+				{ 105721, 3 },   -- Ruthlessness: finishers 60% to give a point back (row 2)
+				{ 105739, 3 },   -- Improved Slice and Dice: +45% duration
+				{ 105718, 1 },   -- Blood Splatter: Rupture +6 s, Garrote +9 s (row 3)
+				{ 105708, 3 },   -- Coup de Grace: Eviscerate and Death Mark +20% (Combat row 1)
+				{ 105741, 2 },   -- Efficient Strikes: Hemorrhage -5 Energy
+				{ 105737, 3 },   -- Precision: +3% hit (row 2)
 			} },
 		},
 	},
@@ -2282,6 +2139,39 @@ do
 	table.insert(DEFAULTS["FOREVER_ROGUE"].dungeonWhen, { spell = "Hemorrhage", also = "Death Mark", st = loop, aoe = evisLoop, aoeName = "Evis",
 		solo = soloRaid })
 	table.insert(DEFAULTS["FOREVER_ROGUE"].dungeonWhen, { spell = "Hemorrhage", st = noMark, aoe = evisLoop, aoeName = "Evis" })
+	-- Combat + Hemorrhage (2026-12-22): a set with Hemorrhage (row 5 Subtlety = 20 points there) AND Blade Flurry (row 5
+	-- Combat = 20 there), e.g. 3/27/21. (A 4-point Hemorrhage dip is NOT legal: Forever keeps 5 points per row.)
+	-- With a dagger Hemorrhage is 210% weapon damage for 30 energy (Efficient Strikes):
+	-- his own logs 433 before armor = 14.4 per energy vs Sinister Strike 343 / 40 = 8.6 (+68%). Blade Flurry (Combat
+	-- only) tells this set from the Subtlety ones. The Combat rev 14 layout with Hemorrhage in Sinister Strike's place,
+	-- and Cold Blood's press now rides a plain Hemorrhage: Cold Blood doesn't touch Hemorrhage, so it lands on the next
+	-- Eviscerate (Backstab is 8.5 per energy, below Hemorrhage, so it's gone). Inserted BEFORE the plain Hemorrhage entry:
+	-- this set has Hemorrhage and no Death Mark too.
+	local HYB_ORDER = "/castsequence reset=target/combat Hemorrhage, Hemorrhage, Hemorrhage, Eviscerate, Hemorrhage, "
+		.. "Hemorrhage, Slice and Dice"
+	local HYB_CORE = HYB_ORDER:gsub("^/castsequence ", "/castsequence [nostealth] ")
+	local HYB_STEALTH = "/cast [stealth,nogroup]Cheap Shot;[stealth]Hemorrhage"
+	local dw = DEFAULTS["FOREVER_ROGUE"].dungeonWhen
+	local plainHemo = dw[#dw]   -- (moved behind: an explicit move, not table.insert at a position)
+	dw[#dw] = { spell = "Hemorrhage", also = "Blade Flurry",
+		st = {
+			{ "Ambush", HYB_STEALTH, HYB_ORDER },
+			{ HYB_STEALTH, "Shank" },
+			{ "Riposte", HYB_CORE },
+			{ "Cold Blood", "Hemorrhage" },
+			{ "Ambush", HYB_STEALTH, HYB_ORDER },
+			{ "Hemorrhage" },
+		},
+		aoe = {
+			{ "Ambush", HYB_STEALTH, HYB_ORDER },
+			{ HYB_STEALTH, "Blade Flurry" },
+			{ "Ambush", HYB_STEALTH, HYB_ORDER },
+			{ "Riposte", HYB_CORE },
+			{ "Cold Blood", "Hemorrhage" },
+			{ "Shank" },
+			{ "Hemorrhage" },
+		} }
+	dw[#dw + 1] = plainHemo
 end
 
 -- Spec used when the character's current spec has no defaults defined yet.

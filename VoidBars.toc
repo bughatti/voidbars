@@ -2,7 +2,7 @@
 ## Title: VoidBars
 ## Notes: Clean, fast action bars that take over Blizzard's in your current layout, plus bars that fill themselves with your consumables, travel and professions.
 ## Author: VoidUI
-## Version: 2.0.2
+## Version: 2.1.0
 ## SavedVariables: VoidBarsDB, VoidBarsFramesDB, VoidBarsPlatesDB, VoidBarsGearDB
 ## SavedVariablesPerCharacter: VoidBarsCharDB, VoidHubCharDB, VoidBarsSeqDB, VoidBarsSeqCharDB, VoidBarsGearCharDB
 ## OptionalDeps: VoidSequencer, VoidGear
@@ -21,6 +21,8 @@ PetStance.lua
 Markers.lua
 SmartBars.lua
 MountGear.lua
+PoisonAlarm.lua
+RunReport.lua
 ModeSwap.lua
 Presets.lua
 SpellDamage.lua
@@ -72,5 +74,7 @@ FramesTab.lua
 PlatesTab.lua
 RotationTab.lua
 GearTab.lua
+RunsTab.lua
+ConsumablesTab.lua
 VoidHubBundle.lua
 Libs\VoidHub\VoidHub.xml

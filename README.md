@@ -33,7 +33,7 @@ VoidBars 2.0 brings together five Void addons that were always built to work tog
   - **Professions:** every profession ability you have and your profession gear.
   - **Pets:** Call Pet for each stable slot, Revive, Mend and Dismiss; warlock demons; the Frost mage's elemental.
   - **Random:** anything you drag on.
-  - **Reminder:** your flasks, elixirs, food, poisons and buffs, with how long they last; it glows before they run out.
+  - **The sigil (your consumables):** one round piece. The middle shows the next thing to use and a click uses it; small runes around it show poisons, stones and oils, flask, elixirs, scrolls, food and buffs from others, each ready or missing. It knows open world from dungeons, raids and PvP, suggests the cheapest first, and finds the poisons, stones and scrolls in your bags by itself. Right-click the middle to pick what goes on each hand. Prefer a bar? The sigil can show as a bar instead.
   - **PvP:** a PvP trinket and gear swaps on one row.
 - **Riding gear:** Carrot on a Stick, Riding Skill gloves, Mithril Spurs and anything with mount speed go on when you mount and come off when you get down. Never on a flight path, never in battlegrounds or arenas.
 - **Keybind mode:** hover a button, press a key (Shift, Ctrl, Alt, mouse buttons and the wheel work).
@@ -64,6 +64,8 @@ VoidBars 2.0 brings together five Void addons that were always built to work tog
 - **Build your own:** as many rotations as you like next to the suggested one, from a spell picker (no macro syntax needed), with fallbacks, modifier casts (Alt, Ctrl or Shift + your key), and sharing as plain text. An update never touches your own rotations.
 - **Your key, your call:** any key or the mouse wheel, a second key that flips Single Target / AoE, an optional key-press light, and a check of which of the rotation's spells you have.
 - **Is it allowed?** Yes. It's a one-button macro: a secure button whose macro is rebuilt out of combat. Nothing casts without you pressing the key.
+- **Run report (VoidBars window, Runs tab):** after each dungeon or raid, your damage and place in the group, each boss with your DPS (kills and wipes), presses that failed ("not behind", "out of range"), enemy casts that finished or got kicked, and time with no press of yours. It reads Blizzard's own damage meter after each fight.
+- **Poison alarm (WoW Forever rogues, level 20+):** a raid-warning line and a sound when a weapon has no poison: entering a dungeon, right after a fight, and when a poison is about to run out. Off in Settings if you don't want it.
 
 ## Gear
 

@@ -162,10 +162,13 @@ function SW:HitState()
     -- melee hit as Forever's own character sheet adds it up (Camelot/PaperDollFrameStats.lua): rating + modifier
     local ok, mod = pcall(GetHitModifier or function() return nil end)
     mod = ok and tonumber(mod) or nil
+    -- in combat the game can hand these back as secret numbers (live 12-22 15:18, error in HitState): unknown then
+    if issecretvalue and issecretvalue(mod) then mod = nil end
     local rating = 0
     if GetCombatRatingBonus and CR_HIT_MELEE then
         local ok2, r = pcall(GetCombatRatingBonus, CR_HIT_MELEE)
         rating = ok2 and tonumber(r) or 0
+        if issecretvalue and issecretvalue(rating) then mod = nil end
     end
     local hit = mod and (mod + rating) or nil
     if not hit then return "full", nil end

@@ -138,6 +138,7 @@ function VB:BuildOptions()
     Check("showEmpty",      "Show empty slots", "Empty slots always show while you drag a spell.")
     Check("barOutline",     "Outline bars", "A faint line around each bar, so you can see where to drop spells and items.")
     Check("hideBlizzard",   "Hide Blizzard's action bars", "Takes effect after a /reload.")
+    Check("poisonAlarm",    "Warn when a weapon has no poison", "Rogues: a raid-warning line and sound when a weapon has no poison or stone: when you enter a dungeon or raid, right after a fight ends (then every 2 minutes while one is missing), and when one is down to its last charges or minute. A sharpening stone alone does not count.")
 
     do
         local s = Settings.RegisterProxySetting(category, "VOIDBARS_FADEALPHA",

@@ -96,6 +96,18 @@ local function CurrentExpansion()
     return LE_EXPANSION_LEVEL_CURRENT or (GetExpansionLevel and GetExpansionLevel()) or 0
 end
 
+-- Scrolls (the user 12-26): only the basic stat scrolls (Agility, Strength, Stamina, Intellect, Spirit, Protection,
+-- ranks I-IV) are offered anywhere automatic: the Consumables bar, the sigil's "not applied yet", its add list, "used
+-- from another bar". A Forever mage's Comprehension scrolls (imbues, familiars, utility: dozens) never: "there's so many
+-- you could choose from, and having to click what you don't want to use". One you drop on a bar yourself stays.
+local BASIC_SCROLL = { Agility = true, Strength = true, Stamina = true, Intellect = true, Spirit = true, Protection = true }
+local function ScrollOK(name)
+    if type(name) ~= "string" or not name:find("^Scroll") then return true end
+    local stat = name:match("^Scroll of (%a+)$") or name:match("^Scroll of (%a+) [IVX]+$")
+    return stat ~= nil and BASIC_SCROLL[stat] == true
+end
+VB.ScrollOK = ScrollOK
+
 -- Returns job, or nil when the item doesn't belong on the bar.
 -- `pending` is true when item data isn't loaded yet (try again later).
 local function Classify(itemID)
@@ -105,6 +117,7 @@ local function Classify(itemID)
         C_Item.RequestLoadItemDataByID(itemID)
         return nil, true
     end
+    if not ScrollOK(name) then return nil end   -- (a Comprehension scroll: "Imbue a dagger ..." took the oil spot, 12-26)
     if classID ~= CLASS_CONSUMABLE then
         -- WoW Forever: raw fish (Raw Sunscale Salmon, Raw Rockscale Cod...) are cooking materials you can also
         -- eat, with no buff: plain food for between pulls. The user, 2026-11-13: "i have fish in my bag that
@@ -1461,7 +1474,9 @@ end
 -- -> remove it from your list, or hide an automatic entry.
 local function RightClick(self, bar)
     local e = self.entry
-    if bar.def.curated then
+    if bar.def.reminder and e.temp then
+        VB.Reminder:Keep(e.id)   -- (a used item shown for now: keep it on the bar for good)
+    elseif bar.def.curated then
         local key = EntryKey(e)
         if e.curated then
             local list = CuratedList(bar.def.key)
@@ -1540,6 +1555,12 @@ local function CreateSmartButton(bar, i)
     -- one between press and release, and that click must not also start a route (Sol review).
     b:HookScript("PreClick", function(self, button, down)
         if down then self.vbMissingClick = self.entry and self.entry.missing or nil end
+        -- an elixir or scroll used from another bar, in a fight too: the Reminder bar shows it for now. Noted when the click
+        -- STARTS: what's on you before the item works (Sol 12-24)
+        if down and self.entry and self.entry.kind == "item" and not self.entry.missing and not self.vbReminder
+            and not (button == "RightButton" and IsShiftKeyDown()) and VB.Reminder and VB.Reminder.Noted then
+            VB.Reminder:Noted(self.entry.id)
+        end
     end)
     b:HookScript("PostClick", function(self, button, down)
         self:SetChecked(false)
@@ -1630,6 +1651,8 @@ do
     local function ownSpell(e)
         if e.kind == "buff" then return e.id, e.spell end
         if e.kind == "spell" then return C_Spell.GetSpellName(e.id), e.id end
+        -- (only an item id: a missing or odd id threw "Usage: C_Item.GetItemSpell(itemInfo)" live 12-24)
+        if type(e.id) ~= "number" then return nil end
         local name, sid = C_Item.GetItemSpell(e.id)
         return name, sid
     end
@@ -1638,22 +1661,34 @@ do
     -- gave it, though the game's data lists another buff for that food).
     local WELL_FED, WELL_FED_ICON = "Well Fed", 136000
     local isFood = {}
+    -- food found once is kept (account-wide): right after a /reload the game often hasn't loaded the item yet, and the
+    -- fish fell out of the Food circle on every other reload (the user 12-25)
+    local function foodDB()
+        VoidBarsDB = VoidBarsDB or {}
+        VoidBarsDB.foodIds = type(VoidBarsDB.foodIds) == "table" and VoidBarsDB.foodIds or {}
+        return VoidBarsDB.foodIds
+    end
     local function IsFood(id)
         if isFood[id] ~= nil then return isFood[id] end
+        if type(id) ~= "number" then return false end
+        if foodDB()[id] then isFood[id] = true return true end
         local name, sid = C_Item.GetItemSpell(id)
         if name and (name:find("^Food") or name:find("^Refreshment")) or (sid and FED[sid] and name ~= "Drink") then
             isFood[id] = true
+            foodDB()[id] = true
             return true
         end
         local txt, ready = UseText(id)
         if not ready then return false end
         isFood[id] = txt:find("well fed") and true or false
+        if isFood[id] then foodDB()[id] = true end
         return isFood[id]
     end
 
     -- a poison, sharpening stone, oil: goes on a weapon. Second value: the tooltip isn't loaded yet.
     function R.IsWeapon(id)
         if R.weapon[id] ~= nil then return R.weapon[id], false end
+        if type(id) ~= "number" then return false, false end
         local _, sid = C_Item.GetItemSpell(id)
         if sid and ENCH[sid] then R.weapon[id] = true return true, false end
         local txt, ready = UseText(id)
@@ -1686,14 +1721,21 @@ do
                 or IsSecret(a.sourceUnit) then return nil end
             out[#out + 1] = { id = a.spellId, name = a.name, dur = a.duration or 0, exp = a.expirationTime or 0,
                 mine = a.sourceUnit == "player",
+                -- who gave it (a blessing from your paladin: who to ask for the next one, 12-24)
+                from = (a.sourceUnit and a.sourceUnit ~= "player" and GetUnitName and UnitExists and UnitExists(a.sourceUnit))
+                    and (function(n) return not IsSecret(n) and n or nil end)(GetUnitName(a.sourceUnit, true)) or nil,
+                pts = (not IsSecret(a.points) and type(a.points) == "table" and not IsSecret(a.points[1])) and tonumber(a.points[1]) or nil,
                 icon = not IsSecret(a.icon) and a.icon or nil }
         end
         return out
     end
 
     -- Temporary weapon enchants: { [16] = { [enchantID] = seconds left }, [17] = ... }, or nil when unreadable.
+    -- Charges (poisons that have them) go to R.chg[slot] (12-24 smart bar: shown in the button's corner).
     local function ReadEnchants()
         local out = { [16] = {}, [17] = {} }
+        local chg = {}
+        local kinds = { [16] = {}, [17] = {} }   -- each coating's kind (enchantType), as the poison alarm reads it
         local slots = Enum.WeaponSlot
         if C_Item.GetWeaponEnchantInfo and slots then
             for inv, ws in pairs({ [16] = slots.MainHand, [17] = slots.OffHand }) do
@@ -1701,14 +1743,23 @@ do
                 if not ok or IsSecret(list) or type(list) ~= "table" then return nil end
                 for _, en in pairs(list) do
                     if IsSecret(en.timeLeft) or IsSecret(en.enchantID) or IsSecret(en.hasEnchant) then return nil end
-                    if en.hasEnchant and en.enchantID and (en.timeLeft or 0) > 0 then out[inv][en.enchantID] = en.timeLeft / 1000 end
+                    if en.hasEnchant and en.enchantID and (en.timeLeft or 0) > 0 then
+                        out[inv][en.enchantID] = en.timeLeft / 1000
+                        if not IsSecret(en.enchantType) and type(en.enchantType) == "number" then kinds[inv][en.enchantID] = en.enchantType end
+                        local c = not IsSecret(en.charges) and tonumber(en.charges) or nil
+                        if c and c > 0 then chg[inv] = { id = en.enchantID, n = c } end   -- (which coating: a swap mustn't show the old one's)
+                    end
                 end
             end
+            R.chg, R.enchKind = chg, kinds
         elseif GetWeaponEnchantInfo then
-            local mh, mhLeft, _, mhID, oh, ohLeft, _, ohID = GetWeaponEnchantInfo()
+            local mh, mhLeft, mhC, mhID, oh, ohLeft, ohC, ohID = GetWeaponEnchantInfo()
             if IsSecret(mh) or IsSecret(mhLeft) or IsSecret(mhID) or IsSecret(oh) or IsSecret(ohLeft) or IsSecret(ohID) then return nil end
             if mh and mhID and (mhLeft or 0) > 0 then out[16][mhID] = mhLeft / 1000 end
             if oh and ohID and (ohLeft or 0) > 0 then out[17][ohID] = ohLeft / 1000 end
+            if not IsSecret(mhC) and (tonumber(mhC) or 0) > 0 then chg[16] = { id = mhID, n = tonumber(mhC) } end
+            if not IsSecret(ohC) and (tonumber(ohC) or 0) > 0 then chg[17] = { id = ohID, n = tonumber(ohC) } end
+            R.chg, R.enchKind = chg, nil
         end
         return out
     end
@@ -1722,6 +1773,18 @@ do
         end
         return out, bar
     end
+    -- every entry on your list, also past the bar's 12 buttons (the sigil has no such limit: the user 12-24 added his
+    -- poisons as items 13-17 and the sigil never saw them). Made by CollectReminder; wrapped like buttons ({ entry = e }).
+    -- (the sigil holds up to 30; the bar look shows 12 buttons)
+    function R.ListMax() return (R.SigilOn and R.SigilOn()) and 30 or MAX_BUTTONS end
+    local function allEntries()
+        local list = R.collected
+        if not list then return (shown()) end
+        local out = {}
+        for _, e in ipairs(list) do if e.kind ~= "drop" then out[#out + 1] = { entry = e } end end
+        return out
+    end
+    R.AllEntries = allEntries
 
     -- An item on the bar was used: what shows up next is its buff / weapon enchant.
     function R:Used(e, cached)
@@ -1801,6 +1864,15 @@ do
         end
     end
 
+    -- is there a weapon in this hand (a shield or an empty hand takes no coating; Sol 12-24)
+    local function hasWeapon(slot)
+        local id = GetInventoryItemID("player", slot)
+        if not id then return false end
+        if not (C_Item.GetItemInfoInstant) then return true end
+        local cls = select(6, C_Item.GetItemInfoInstant(id))
+        return cls == 2
+    end
+    R.HasWeapon = hasWeapon
     function R:Update(e, auras, ench)
         local key = EntryKey(e)
         local r = recs()[key]
@@ -1819,20 +1891,30 @@ do
         if r and r.slots then
             if ench then
                 local low, gone
+                local most   -- (a coating put on fresh: its time jumps up, that's one use here)
                 for slot, id in pairs(r.slots) do
                     local left = ench[slot] and ench[slot][id]
-                    if left then low = math.min(low or left, left) else gone = true end
+                    if left then low = math.min(low or left, left); most = math.max(most or left, left) elseif R.HasWeapon(slot) then gone = true end
                 end
+                if most and r.endsMax and most > (r.endsMax - now) + 30 then self:NoteUse(key) end
+                if most and not r.endsMax and r.dur then self:NoteUse(key) end
+                r.endsMax = most and (now + most) or nil
                 r.ends = low and (now + low) or nil
                 r.lost = gone or nil
+                -- (a coating's full length isn't told: the most it was seen with; a new one starts over)
+                if low then r.dur = (r.dur and low <= r.dur + 5) and r.dur or low else r.dur = nil end
             end
         elseif auras then
             local a = ownBuff(e, auras, r)
             if a then
                 r = rec(key)
+                -- (new on you, or renewed with more time: one use, noted with where you are)
+                local newEnds = a.exp > 0 and (a.exp + OFF) or nil
+                if newEnds and (not r.ends or newEnds > r.ends + 30) then self:NoteUse(key) end
                 r.ends = a.exp > 0 and (a.exp + OFF) or nil
                 r.perm = a.exp == 0 or nil
                 r.lost = nil
+                r.dur = (a.dur or 0) > 0 and a.dur or nil   -- (the clock on the button)
             elseif r and (r.ends or r.perm) then
                 r.ends, r.perm, r.lost = nil, nil, true
             end
@@ -1842,16 +1924,29 @@ do
     end
 
     function R:Refresh()
-        local list = shown()
-        if #list == 0 then return end
+        local list, bar = shown()
         local auras, ench = ReadAuras(), ReadEnchants()
+        -- (also with an empty bar: a used scroll can put its first button here)
+        if auras then self:WatchReplace(self.auras, auras); self:CheckTemp(auras) end
+        if auras then self.aurasAt = GetTime() end
+        if #list == 0 and #allEntries() == 0 then
+            if auras then self.auras = auras end
+            if self.chip then self.chip:Hide() end
+            return
+        end
         self:Learn(auras, ench)
         if auras then self.auras = auras end
         if ench then self.ench = ench end
+        local onBar = {}
         for _, b in ipairs(list) do
+            onBar[EntryKey(b.entry)] = true
             self:Update(b.entry, auras, ench)
             VB:PaintReminder(b)
         end
+        for _, w in ipairs(allEntries()) do
+            if not onBar[EntryKey(w.entry)] then self:Update(w.entry, auras, ench) end
+        end
+        self:Chip(bar, list)
     end
 
     -- "1h52", "52m", "4:12"
@@ -1861,7 +1956,8 @@ do
         return ("%d:%02d"):format(math.floor(s / 60), math.floor(s % 60))
     end
 
-    -- seconds left (nil = no time), is it on you, should it glow
+    -- seconds left (nil = no time), is it on you, should it glow (the gold glow = running out; missing in a dungeon is the
+    -- smart bar's green "use" edge since 12-24)
     function R:State(e)
         local r = recs()[EntryKey(e)]
         if not r then return nil, false, false end
@@ -1869,7 +1965,278 @@ do
         if left and left <= 0 then left = nil end
         local on = (r.perm or left) and true or false
         local warn = (tonumber(VB:BarConfig("reminder").glowMin) or 5) * 60
-        return left, on, ((left and left <= warn) or (r.lost and inGroupInstance())) and true or false
+        return left, on, (left and left <= warn) and true or false
+    end
+
+    ----------------------------------------------------------------------
+    -- The smart bar (12-24, the user picked the "smart bar" mockup: "if I go into BRD then this elixir and this scroll is
+    -- better ... If you have a group dynamic and there's already a buff, then it'll tell you like no need to use this
+    -- scroll"). Each button gets one state on top of its time: covered (a buff that replaces it is on you), clash (it
+    -- would replace one you have), group (someone in your group can give what replaces it), use (missing in a dungeon).
+    -- Only pairs with a source are written here (research 12-24, reports/All roles buff and consumable addons.md); the bar
+    -- also LEARNS pairs live: a buff of yours with time left vanishing the moment another buff lands, seen twice.
+    ----------------------------------------------------------------------
+    local COVER = {   -- a consumable's buff -> class buffs that replace it (the stronger buff of one stat wins; community-tested)
+        ["Stamina"] = { "Power Word: Fortitude", "Prayer of Fortitude" },
+        ["Intellect"] = { "Arcane Intellect", "Arcane Brilliance" },
+        ["Spirit"] = { "Divine Spirit", "Prayer of Spirit" },
+    }
+    local COVER_CLASS = { ["Stamina"] = "PRIEST", ["Intellect"] = "MAGE", ["Spirit"] = "PRIEST" }
+    local CLASH = {   -- consumable buffs that don't stack with each other
+        { "Winterfall Firewater", "Juju Might" },      -- the same attack power buff kind (community-tested)
+        { "Elixir of the Mongoose", "Agility" },       -- Agility = the scroll's buff (tested by one player on Era)
+        { "Elixir of the Mongoose", "Greater Agility" },
+    }
+    R.COVER, R.CLASH = COVER, CLASH
+    local LEARN_SURE = 2          -- a learned pair counts once seen this often
+    local function learned()
+        VoidBarsDB = VoidBarsDB or {}
+        VoidBarsDB.replaced = type(VoidBarsDB.replaced) == "table" and VoidBarsDB.replaced or {}
+        return VoidBarsDB.replaced   -- [newBuffName] = { [replacedBuffName] = times seen } (buff names only, never players)
+    end
+    R.Learned = learned
+
+    -- buffs that were on you with time left and went away in the same moment another buff came: "new replaced old"
+    function R:WatchReplace(before, after)
+        if not (before and after) then return end
+        -- (two readings close together only: across a fight with hidden buffs a dispel and a later buff aren't one swap)
+        if not self.aurasAt or GetTime() - self.aurasAt > 3 then return end
+        local now = Now()
+        local was, is = {}, {}
+        for _, a in ipairs(before) do if a.name then was[a.name] = a end end
+        for _, a in ipairs(after) do if a.name then is[a.name] = a end end
+        local gone, came = {}, {}
+        for name, a in pairs(was) do
+            -- (it still had over 30 s: not just running out)
+            if not is[name] and a.dur >= MIN_LEARN and a.exp > 0 and (a.exp + OFF) - now > 30 then gone[#gone + 1] = name end
+        end
+        for name in pairs(is) do if not was[name] then came[#came + 1] = name end end
+        if #gone ~= 1 or #came ~= 1 then return end   -- (one for one only: two at once is no proof which replaced which)
+        local d = learned()
+        d[came[1]] = d[came[1]] or {}
+        d[came[1]][gone[1]] = (d[came[1]][gone[1]] or 0) + 1
+    end
+
+    -- is a player of this class in your group (not you)?
+    local function groupHas(class)
+        local raid = IsInRaid and IsInRaid()
+        local n = raid and 40 or 4
+        for i = 1, n do
+            local u = (raid and "raid" or "party") .. i
+            if UnitExists and UnitExists(u) and not (UnitIsUnit and UnitIsUnit(u, "player")) then
+                local _, c = UnitClass(u)
+                if c == class then return true end
+            end
+        end
+        return false
+    end
+    R.GroupHas = groupHas
+
+    -- the smart state of a button that isn't on you: "covered" / "clash" / "group" / "use" / nil, and why
+    function R:Smart(e, on)
+        if e.temp then return nil end
+        -- poisons, stones, spells and buff entries: nothing replaces them, but one that ran out still says "use" in a
+        -- dungeon (it glowed gold before 12-24; Sol 12-24)
+        if e.kind ~= "item" or e.weaponItem then
+            local r0 = recs()[EntryKey(e)]
+            -- (a coating gone from one hand while the other still has one: "use" too, Sol 12-24)
+            if r0 and r0.lost and inGroupInstance() then return "use", on and "One hand has none: use it." or "Not on you: use it." end
+            return nil
+        end
+        if on then return nil end
+        local name = ownSpell(e)
+        if IsFood(e.id) then name = WELL_FED end
+        if not name then return nil end
+        local have = {}
+        local t = GetTime()
+        -- (only ones still running: in a fight the list is the last one read, Sol 12-24)
+        for _, a in ipairs(self.auras or {}) do if a.name and (a.exp == 0 or a.exp > t) then have[a.name] = a end end
+        for _, c in ipairs(COVER[name] or {}) do
+            local a = have[c]
+            if a then
+                -- the stronger of the two stays: compare the buff's value with the scroll's ("by 12"); a low rank of the
+                -- class buff doesn't make a stronger scroll pointless (Sol 12-24)
+                local txt = UseText(e.id)
+                local mine = txt and tonumber(txt:match("by (%d+)"))
+                if a.pts and mine then
+                    if a.pts >= mine then return "covered", ("%s (+%d) is on you, and it replaces this one (+%d)."):format(c, a.pts, mine), c end
+                else
+                    return "group", ("%s is on you: the stronger of the two stays (this one may be replaced)."):format(c), "aura:" .. c
+                end
+            end
+        end
+        local d = learned()
+        for other, n in pairs(d) do
+            local a = have[other]
+            local txt = a and UseText(e.id)
+            local mine = txt and tonumber(txt:match("by (%d+)"))
+            -- (the same strength check as above: a learned pair stores names only, Sol 12-24)
+            local weaker = a and a.pts and mine and a.pts < mine
+            if a and not weaker and type(n) == "table" and (n[name] or 0) >= LEARN_SURE then
+                return "covered", ("%s is on you: it replaced this %d times before."):format(other, n[name]), other
+            end
+        end
+        for _, p in ipairs(CLASH) do
+            local o = (p[1] == name and p[2]) or (p[2] == name and p[1]) or nil
+            if o and have[o] then return "clash", ("%s is on you: they don't stack, this one would replace it."):format(o) end
+        end
+        for old, n in pairs(type(d[name]) == "table" and d[name] or {}) do
+            if have[old] and n >= LEARN_SURE then return "clash", ("%s is on you: this replaced it %d times before."):format(old, n) end
+        end
+        local cls = COVER_CLASS[name]
+        if cls and groupHas(cls) then
+            local cname = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]) or cls:lower()
+            return "group", ("A %s in your group can give %s, which replaces this."):format(cname, COVER[name][1]), cls
+        end
+        local r = recs()[EntryKey(e)]
+        if inGroupInstance() and (C_Item.GetItemCount(e.id, false, true) or 0) > 0 and not (r and r.ends) then
+            return "use", "Not on you: use it."
+        end
+        return nil
+    end
+
+    -- Used, not on the bar (12-24: the user's Scroll of Agility "wasn't in my buff bar"; its buff is just called
+    -- "Agility"): a consumable you use from your bags or another VoidBars bar gets a button here until its buff ends.
+    R.temp = {}          -- [itemID] = { name = buff name, aura = spell id, t } (this session only)
+    R.TEMP_MAX = 3
+    function R:Noted(id)
+        if type(id) ~= "number" or IsSecret(id) then return end
+        -- (a second click while the first is still awaited doesn't start over from a list that already has it, Sol 12-24)
+        if self.tempWait and self.tempWait.id == id and GetTime() - self.tempWait.t < 10 then return end
+        for _, x in ipairs(CuratedList("reminder")) do if x.kind == "item" and x.id == id then return end end
+        if R.IsWeapon(id) or not C_Item.GetItemSpell(id) then return end
+        if not ScrollOK(C_Item.GetItemNameByID(id)) then return end   -- (a Comprehension scroll, 12-26)
+        local names = {}
+        for _, a in ipairs(ReadAuras() or self.auras or {}) do if a.name then names[a.name] = a.exp or 0 end end
+        self.tempWait = { id = id, t = GetTime(), before = names, spell = select(2, C_Item.GetItemSpell(id)), sname = (C_Item.GetItemSpell(id)), food = IsFood(id) }
+    end
+    function R:CheckTemp(auras)
+        if not auras then return end
+        local changed = false
+        local w = self.tempWait
+        if w then
+            for _, a in ipairs(auras) do
+                -- (only the buff that item gives: its own spell, Well Fed for food, or what it was seen giving before;
+                -- a potion and then a long buff you cast aren't one, Sol 12-24)
+                local r0 = recs()["item:" .. w.id]
+                local itsOwn = a.id == w.spell or a.name == w.sname or (w.food and a.name == WELL_FED) or (r0 and r0.aura == a.id)
+                -- (new, or the same buff renewed: its end moved on, Sol 12-24)
+                local renewed = w.before[a.name] == nil or (a.exp or 0) > w.before[a.name] + 5
+                if itsOwn and a.mine and a.name and renewed and (a.dur == 0 or a.dur >= MIN_LEARN) then
+                    local n = 0
+                    for _ in pairs(self.temp) do n = n + 1 end
+                    if n < self.TEMP_MAX and not self.temp[w.id] then
+                        self.temp[w.id] = { name = a.name, aura = a.id, t = GetTime() }
+                        rec("item:" .. w.id).aura = a.id   -- (its timer follows that buff)
+                        changed = true
+                    end
+                    self.tempWait = nil
+                    break
+                end
+            end
+        end
+        -- not seen in time: forget it (checked after the list, so a fight that hid buffs a while still finds it, Sol 12-24)
+        w = self.tempWait
+        if w and GetTime() - w.t > (w.food and 45 or 10) then self.tempWait = nil end   -- (Well Fed comes after eating)
+        for id, x in pairs(self.temp) do
+            local still = false
+            for _, a in ipairs(auras) do if a.name == x.name then still = true end end
+            if not still and GetTime() - x.t > 5 then self.temp[id] = nil; changed = true end
+        end
+        if changed then VB:RunOutOfCombat("smartrebuild", function() VB:RebuildSmartBars() end) end
+    end
+    -- keep a used item on the bar for good (Shift+Right-click on its button)
+    function R:Keep(id)
+        self.temp[id] = nil
+        local list = CuratedList("reminder")
+        if #list >= R.ListMax() then VB:Print(("the reminder list is full (%d)."):format(R.ListMax())) return end
+        list[#list + 1] = { kind = "item", id = id }
+    end
+    -- items used from your bags count too (the hook only reads which item it was)
+    if C_Container and C_Container.UseContainerItem and C_Container.GetContainerItemID and hooksecurefunc then
+        hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
+            local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
+            if ok and id then R:Noted(id) end
+        end)
+    end
+
+    function R:Shine(bar)
+        if not self.shine then
+            local s = CreateFrame("Frame", nil, bar)
+            s:SetAllPoints(bar)
+            s:SetFrameLevel(bar:GetFrameLevel() + 20)
+            local t = s:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(1, 0.88, 0.5, 0.6)
+            t:SetPoint("LEFT", s, "LEFT", -24, 0)
+            local ag = t:CreateAnimationGroup()
+            local tr = ag:CreateAnimation("Translation")
+            tr:SetDuration(0.9); tr:SetSmoothing("IN_OUT")
+            ag:SetScript("OnFinished", function() s:Hide() end)
+            s.t, s.ag, s.tr = t, ag, tr
+            s:Hide()
+            self.shine = s
+        end
+        local s = self.shine
+        s.t:SetSize(16, math.max(10, bar:GetHeight()))
+        s.tr:SetOffset(bar:GetWidth() + 40, 0)
+        s:Show()
+        s.ag:Stop(); s.ag:Play()
+    end
+
+    -- the chip left of the bar: where you are and how many are ready (12-24; the Prep card behind it comes next)
+    function R:Chip(bar, list)
+        if not bar then return end
+        if self.SigilOn() then if self.chip then self.chip:Hide() end return end   -- (the sigil has its own line)
+        if not self.chip then
+            local c = CreateFrame("Frame", nil, bar)
+            c:SetSize(200, 16)
+            -- one slim line above the bar, at its left edge (left of it sat over the next bar, the user 12-24)
+            c:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 3)
+            c:EnableMouse(true)
+            local bg = c:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(); bg:SetColorTexture(0.08, 0.07, 0.04, 0.85)
+            c.place = c:CreateFontString(nil, "OVERLAY")
+            c.place:SetFont(VB.FONT or STANDARD_TEXT_FONT, 11, "OUTLINE")
+            c.place:SetPoint("LEFT", 4, 0)
+            c.place:SetJustifyH("LEFT"); c.place:SetTextColor(0.9, 0.75, 0.35)
+            c.count = c:CreateFontString(nil, "OVERLAY")
+            c.count:SetFont(VB.FONT or STANDARD_TEXT_FONT, 10, "OUTLINE")
+            c.count:SetPoint("LEFT", c.place, "RIGHT", 8, 0)
+            c:SetScript("OnEnter", function(f)
+                GameTooltip:SetOwner(f, "ANCHOR_TOP")
+                GameTooltip:AddLine(f.place:GetText() or "Ready")
+                for _, line in ipairs(f.lines or {}) do GameTooltip:AddLine(line[1], line[2], line[3], line[4], true) end
+                GameTooltip:Show()
+            end)
+            c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            self.chip = c
+        end
+        local c = self.chip
+        if #list == 0 then c:Hide() return end
+        local place
+        if IsInInstance() and GetInstanceInfo then place = (GetInstanceInfo()) end
+        if not place or place == "" then place = GetZoneText and GetZoneText() or "" end
+        local ready, lines = 0, {}
+        for _, b in ipairs(list) do
+            local e = b.entry
+            local left, on = self:State(e)
+            local st, why = self:Smart(e, on)
+            local name = e.kind == "item" and C_Item.GetItemNameByID(e.id) or e.kind == "spell" and C_Spell.GetSpellName(e.id) or tostring(e.id)
+            if (on and st ~= "use") or st == "covered" then ready = ready + 1 end
+            if st == "covered" then lines[#lines + 1] = { tostring(name) .. ": skip. " .. why, 0.6, 0.6, 0.6 }
+            elseif st == "clash" then lines[#lines + 1] = { tostring(name) .. ": " .. why, 1, 0.45, 0.4 }
+            elseif not on and not e.temp then lines[#lines + 1] = { tostring(name) .. ": not on you", 1, 0.82, 0.3 } end
+        end
+        c.place:SetText(place)
+        c.count:SetText(("%d of %d ready"):format(ready, #list))
+        c.count:SetTextColor(ready == #list and 0.45 or 1, ready == #list and 0.9 or 0.82, ready == #list and 0.45 or 0.3)
+        c:SetWidth(math.max(80, (c.place:GetStringWidth() or 60) + (c.count:GetStringWidth() or 60) + 18))
+        c.lines = lines
+        c:Show()
+        -- everything up: one gold shine sweeps the bar (once each time you get there, never in a fight)
+        local all = ready == #list
+        if all and not self.wasAllReady and not InCombatLockdown() then self:Shine(bar) end
+        self.wasAllReady = all
     end
 
     -- a soft gold edge breathing slowly, far calmer than the proc glow
@@ -1924,6 +2291,13 @@ do
         if not item then
             b.vbTime:SetText("")
             R:NameTag()
+            if b.vbEdge then
+                b.vbEdge:Hide(); b.vbWord:SetText(""); b.vbChg:SetText(""); b.icon:SetVertexColor(1, 1, 1)
+                b.vbGlow.anim:Stop(); b.vbGlow:Hide()
+                for _, t in ipairs(b.vbX) do t:Hide() end
+                b.vbBadge:Hide(); b.vbBadgeRing:Hide()
+                b.vbDrainKey = nil; b.vbDrain:SetCooldown(0, 0); b.vbDrain:Hide()
+            end
             b.vbSoft.anim:Stop()
             b.vbSoft:Hide()
             b.icon:SetDesaturated(false)
@@ -1935,13 +2309,157 @@ do
             b.vbTime:SetFont(VB.FONT or STANDARD_TEXT_FONT, px, "OUTLINE")
         end
         local left, on, glow = R:State(e)
-        b.icon:SetDesaturated(not on)
+        -- grey only where missing matters (a dungeon or raid); out in the world it keeps its colour, dimmed (the user
+        -- 12-24: nine grey icons were "not really cool")
+        b.icon:SetDesaturated(not on and inGroupInstance())
         if left then
             b.vbTime:SetText(R.TimeText(left))
             if glow then b.vbTime:SetTextColor(1, 0.82, 0.3) else b.vbTime:SetTextColor(1, 1, 1) end
         else
             b.vbTime:SetText("")
         end
+        -- the smart state (12-24, the user's picked mockup, made lively after "its not really cool and exciting"): a
+        -- 3 px rim in the state's colour with a glow outside it (green breathes for "use"), a red X for a clash, the
+        -- covering buff's own icon on a covered one, the buff's time draining like a clock, the word under it.
+        if not b.vbEdge then
+            local SIDES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }
+            local g = CreateFrame("Frame", nil, b)
+            g:SetAllPoints()
+            g:SetFrameLevel(b:GetFrameLevel() + 7)
+            g.t = {}
+            for _, p in ipairs(SIDES) do
+                local t = g:CreateTexture(nil, "OVERLAY")
+                t:SetPoint(p[1]); t:SetPoint(p[2])
+                if p[3] then t:SetWidth(3) else t:SetHeight(3) end
+                g.t[#g.t + 1] = t
+            end
+            b.vbEdge = g
+            local o = CreateFrame("Frame", nil, b)   -- the glow, just outside the rim
+            o:SetPoint("TOPLEFT", -5, 5); o:SetPoint("BOTTOMRIGHT", 5, -5)
+            o:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
+            o.t = {}
+            for _, p in ipairs(SIDES) do
+                local t = o:CreateTexture(nil, "BACKGROUND")
+                t:SetPoint(p[1]); t:SetPoint(p[2])
+                if p[3] then t:SetWidth(5) else t:SetHeight(5) end
+                o.t[#o.t + 1] = t
+            end
+            local ag = o:CreateAnimationGroup()
+            ag:SetLooping("BOUNCE")
+            local an = ag:CreateAnimation("Alpha")
+            an:SetFromAlpha(0.15); an:SetToAlpha(0.9); an:SetDuration(0.9); an:SetSmoothing("IN_OUT")
+            o.anim = ag
+            o:Hide()
+            b.vbGlow = o
+            b.vbX = {}
+            for i, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
+                local t = g:CreateTexture(nil, "OVERLAY")
+                t:SetColorTexture(1, 0.25, 0.2, 0.95)
+                t:SetPoint("CENTER")
+                if t.SetRotation then t:SetRotation(rot) end
+                t:Hide()
+                b.vbX[i] = t
+            end
+            b.vbBadgeRing = g:CreateTexture(nil, "OVERLAY", nil, 1)
+            b.vbBadgeRing:SetColorTexture(0, 0, 0, 1)
+            b.vbBadge = g:CreateTexture(nil, "OVERLAY", nil, 2)
+            b.vbBadge:SetPoint("CENTER", b, "BOTTOM", 0, 0)
+            b.vbBadge:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            b.vbBadgeRing:SetPoint("TOPLEFT", b.vbBadge, "TOPLEFT", -1, 1); b.vbBadgeRing:SetPoint("BOTTOMRIGHT", b.vbBadge, "BOTTOMRIGHT", 1, -1)
+            b.vbBadge:Hide(); b.vbBadgeRing:Hide()
+            b.vbWord = g:CreateFontString(nil, "OVERLAY")
+            b.vbWord:SetPoint("BOTTOM", 0, 2)
+            b.vbChg = b.vbTime:GetParent():CreateFontString(nil, "OVERLAY")   -- (always shown: weapon buttons have no edge, Sol 12-24)
+            b.vbChg:SetPoint("TOPRIGHT", -1, -1)
+            local d = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")   -- the time left, draining like a clock
+            d:SetAllPoints(b.icon)
+            d:SetFrameLevel(b:GetFrameLevel() + 1)
+            if d.SetDrawEdge then d:SetDrawEdge(false) end
+            if d.SetDrawBling then d:SetDrawBling(false) end
+            if d.SetHideCountdownNumbers then d:SetHideCountdownNumbers(true) end
+            if d.SetReverse then d:SetReverse(true) end
+            if d.SetSwipeColor then d:SetSwipeColor(0, 0, 0, 0.55) end
+            b.vbDrain = d
+        end
+        local sz = tonumber(VB:BarConfig("reminder").size) or 36
+        local wpx = math.max(8, px - 1)
+        if b.vbWordPx ~= wpx then
+            b.vbWordPx = wpx
+            b.vbWord:SetFont(VB.FONT or STANDARD_TEXT_FONT, wpx, "OUTLINE")
+            b.vbChg:SetFont(VB.FONT or STANDARD_TEXT_FONT, wpx, "OUTLINE")
+        end
+        local st, _, cover = R:Smart(e, on)
+        local COL = { covered = { 0.5, 0.5, 0.5 }, group = { 0.6, 0.68, 0.8 }, clash = { 1, 0.3, 0.25 }, use = { 0.3, 0.95, 0.4 } }
+        local WORD = { covered = "skip", use = "USE" }
+        local col = COL[st] or (e.temp and { 0.55, 0.75, 1 })
+        if col then
+            for _, t in ipairs(b.vbEdge.t) do t:SetColorTexture(col[1], col[2], col[3]) end
+            b.vbEdge:Show()
+        else
+            b.vbEdge:Hide()
+        end
+        -- the glow: breathing for "use" and a used item, steady for a clash
+        local glowOn = st == "use" or st == "clash" or (e.temp and true)
+        if glowOn then
+            for _, t in ipairs(b.vbGlow.t) do t:SetColorTexture(col[1], col[2], col[3], 0.8) end
+            if not b.vbGlow:IsShown() then b.vbGlow:Show() end
+            if st == "clash" then b.vbGlow.anim:Stop(); b.vbGlow:SetAlpha(0.7) elseif not b.vbGlow.anim:IsPlaying() then b.vbGlow.anim:Play() end
+        elseif b.vbGlow:IsShown() then
+            b.vbGlow.anim:Stop(); b.vbGlow:Hide()
+        end
+        for _, t in ipairs(b.vbX) do
+            if st == "clash" then t:SetSize(sz * 1.15, 3); t:Show() else t:Hide() end
+        end
+        -- who covers it: that buff's own icon (a class icon when it's a buff your group can give)
+        local badge
+        if st == "covered" and cover then
+            for _, a in ipairs(R.auras or {}) do if a.name == cover and a.icon then badge = a.icon end end
+            badge = badge or (C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(cover))
+        elseif st == "group" and cover and cover:find("^aura:") then
+            local an = cover:sub(6)
+            for _, a in ipairs(R.auras or {}) do if a.name == an and a.icon then badge = a.icon end end
+        elseif st == "group" and cover then
+            badge = "Interface\\Icons\\ClassIcon_" .. cover:sub(1, 1) .. cover:sub(2):lower()
+        end
+        if badge then
+            local bs = math.floor(sz * 0.42 + 0.5)
+            b.vbBadge:SetSize(bs, bs)
+            b.vbBadge:SetTexture(badge)
+            b.vbBadge:SetDesaturated(st == "group")
+            b.vbBadge:SetAlpha(st == "group" and 0.75 or 1)
+            b.vbBadge:Show(); b.vbBadgeRing:Show()
+        else
+            b.vbBadge:Hide(); b.vbBadgeRing:Hide()
+        end
+        b.vbWord:SetText((not badge and WORD[st]) or (e.temp and "new") or "")
+        if col then b.vbWord:SetTextColor(col[1], col[2], col[3]) end
+        b.icon:SetVertexColor(1, 1, 1)
+        if st == "covered" then b.icon:SetVertexColor(0.55, 0.55, 0.55)
+        elseif not on and not inGroupInstance() then b.icon:SetVertexColor(0.62, 0.62, 0.62) end
+        local r = recs()[EntryKey(e)]
+        -- the clock: from when it went on to when it ends (only for a buff whose full length is known)
+        if left and r and r.dur and r.dur >= left and r.ends then
+            local start = (r.ends - OFF) - r.dur
+            local key = math.floor(start) .. ":" .. math.floor(r.dur)
+            if b.vbDrainKey ~= key then
+                b.vbDrainKey = key
+                b.vbDrain:SetCooldown(start, r.dur)
+                b.vbDrain:Show()
+            end
+        elseif b.vbDrainKey then
+            b.vbDrainKey = nil
+            b.vbDrain:SetCooldown(0, 0)
+            b.vbDrain:Hide()
+        end
+        local chg
+        if e.weaponItem and r and r.slots and R.chg then
+            for slot, id in pairs(r.slots) do
+                local c = R.chg[slot]
+                if c and c.id == id then chg = math.min(chg or 9999, c.n) end
+            end
+        end
+        b.vbChg:SetText(chg and tostring(chg) or "")
+        b.vbChg:SetTextColor(0.45, 0.75, 1)
         if e.kind == "item" then
             local n = C_Item.GetItemCount(e.id, false, true) or 0
             b.Count:SetText(n == 0 and "|cffff50500|r" or n)
@@ -1957,6 +2475,21 @@ do
     function R:Tooltip(e)
         local left, on = self:State(e)
         local r = recs()[EntryKey(e)]
+        -- the buff's own name when the game calls it something else (12-24: Scroll of Agility III shows as "Agility")
+        if e.kind == "item" and not e.weaponItem then
+            local buff = IsFood(e.id) and WELL_FED or ownSpell(e)
+            local item = C_Item.GetItemNameByID(e.id)
+            if buff and item and buff ~= item then GameTooltip:AddLine(("In your buff row as: \"%s\""):format(buff), 0.7, 0.85, 1) end
+        end
+        local st, why = self:Smart(e, on)
+        if why then
+            local c = (st == "clash" and { 1, 0.45, 0.4 }) or (st == "use" and { 0.45, 0.9, 0.45 }) or { 0.75, 0.75, 0.75 }
+            GameTooltip:AddLine((st == "covered" and "No need: " or "") .. why, c[1], c[2], c[3], true)
+        end
+        if e.temp then
+            GameTooltip:AddLine("Used from your bags, not on this bar: it stays until it runs out.", 0.7, 0.75, 0.85, true)
+            GameTooltip:AddLine("Shift+Right-click: keep it on the bar", 0.6, 0.6, 0.6)
+        end
         if left then
             GameTooltip:AddLine("On you: " .. (left >= 60 and (math.floor(left / 60) .. " min left") or (math.floor(left) .. " sec left")), 0.4, 1, 0.4)
         elseif on then
@@ -1976,15 +2509,23 @@ do
     function VB:AddReminderBuff(name, icon, spell)
         local list = CuratedList("reminder")
         for _, x in ipairs(list) do if x.kind == "buff" and x.id == name then return end end
-        if #list >= MAX_BUTTONS then self:Print("the reminder bar is full (12).") return end
+        if #list >= R.ListMax() then self:Print(("the reminder list is full (%d)."):format(R.ListMax())) return end
         list[#list + 1] = { kind = "buff", id = name, icon = icon, spell = spell }
         self:RebuildSmartBars()
     end
     function VB:RemoveReminder(key)
+        local tm = tostring(key):match("^item:(%d+)$")
+        local tid = tm and tonumber(tm)
+        if tid then R.temp[tid] = nil end
         local list = CuratedList("reminder")
+        local found = false
         for i, x in ipairs(list) do
-            if EntryKey(x) == key then table.remove(list, i) break end
+            if EntryKey(x) == key then table.remove(list, i); found = true break end
         end
+        -- (one the sigil added by itself from your bags: hidden, so it doesn't come straight back)
+        local auto = false
+        for _, e in ipairs(R.collected or {}) do if e.auto and EntryKey(e) == key then auto = true end end
+        if not found and auto then HiddenSet("reminder")[key] = true end
         recs()[key] = nil
         self:RebuildSmartBars()
     end
@@ -2003,11 +2544,85 @@ do
         end
         return out
     end
+    -- right-click the middle: your picks per hand and your scroll (radio: Automatic or one you carry or can make)
+    function R:ChoiceMenu(owner)
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+        GameTooltip:Hide()
+        local entries = self:Entries()
+        local function itemsOf(k)
+            local o = {}
+            for _, e in ipairs(entries) do
+                if e.kind == "item" and not e.temp and R.KindOf(e) == k
+                    and ((C_Item.GetItemCount(e.id, false, true) or 0) > 0 or (e.weaponItem and R.CanMake(e.id) > 0)) then o[#o + 1] = e end
+            end
+            return o
+        end
+        local P = R.PrefDB()
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            -- the middle's thing: skip it for this run; and what you skipped, to bring back
+            local mid = R.SGB and R.SGB.vbNext
+            if mid and not mid.temp then
+                root:CreateButton("Skip " .. R.NameOf(mid) .. " this round (Shift + click)", function() R:Skip(mid, true) end)
+            end
+            local sk = R.SkipDB()
+            local anySkip = false
+            for key, k in pairs(sk.keys) do
+                if type(k) == "table" and k.round == (sk.round or 0) then
+                    anySkip = true
+                    root:CreateButton("Bring back " .. k.name, function() sk.keys[key] = nil; R.dirty = true; R:SigilRender() end)
+                end
+            end
+            if mid or anySkip then root:CreateDivider() end
+            root:CreateTitle("Your picks")
+            local any = false
+            local function section(title, k, pkey)
+                local list = itemsOf(k)
+                if #list == 0 then return end
+                any = true
+                local sub = root:CreateButton(title)
+                sub:CreateRadio("Automatic", function() return P[pkey] == nil end, function() P[pkey] = nil; R.dirty = true; R:SigilRender() end)
+                for _, e in ipairs(list) do
+                    local nm = R.NameOf(e) .. (((C_Item.GetItemCount(e.id, false, true) or 0) == 0) and " (make)" or "")
+                    sub:CreateRadio(nm, function() return P[pkey] == e.id end, function() P[pkey] = e.id; R.dirty = true; R:SigilRender() end)
+                end
+            end
+            section("Main hand poison", "poison", "poison:16")
+            if R.HasWeapon(17) then section("Off hand poison", "poison", "poison:17") end
+            section("Main hand stone or oil", "stone", "stone:16")
+            if R.HasWeapon(17) then section("Off hand stone or oil", "stone", "stone:17") end
+            section("Scroll", "scroll", "scroll")
+            if not any then root:CreateTitle("Nothing to pick: carry two of a kind") end
+            root:CreateDivider()
+            root:CreateButton("More options...", function() R:Menu(owner) end)
+        end)
+    end
     function R:Menu(owner)
         if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
         GameTooltip:Hide()
         MenuUtil.CreateContextMenu(owner, function(_, root)
             root:CreateTitle("Reminder bar")
+            if R.SigilOn() then
+                root:CreateButton("Show as a bar instead of the sigil", function() VoidBarsCharDB.reminderLook = "bar"; VB:RebuildSmartBars(); R:SigilRender() end)
+            else
+                root:CreateButton("Show as the sigil instead of a bar", function() VoidBarsCharDB.reminderLook = nil; VB:RebuildSmartBars(); R:SigilRender() end)
+            end
+            root:CreateButton("Where each counts, buffs to ask for...", function() if VB.OpenWindow then VB:OpenWindow("consumables") end end)
+            for _, o in ipairs(self:WhereOffers()) do
+                root:CreateButton("Learned: " .. o.short, function() R:AcceptWhere(o); R:SigilRender() end)
+            end
+            local inst = R.InstName()
+            if inst and #allEntries() > 0 then
+                local sub = root:CreateButton("Only in " .. inst)
+                for _, b in ipairs(allEntries()) do
+                    local e = b.entry
+                    if not e.temp then
+                        local w = R:Where(e)
+                        sub:CreateCheckbox(R.NameOf(e), function() return w.only == inst end, function()
+                            R:SetWhere(e, "only", R:Where(e).only ~= inst and inst or nil); R:SigilRender()
+                        end)
+                    end
+                end
+            end
             root:CreateButton("Add Well Fed (any food)", function() VB:AddReminderBuff(WELL_FED, WELL_FED_ICON) end)
             local offers = self:Offers()
             if #offers > 0 then
@@ -2016,9 +2631,9 @@ do
                     sub:CreateButton(a.name, function() VB:AddReminderBuff(a.name, a.icon, a.id) end)
                 end
             end
-            local list = shown()
+            local list = allEntries()
             if #list > 0 then
-                local sub = root:CreateButton("Take off the bar")
+                local sub = root:CreateButton("Take off the list")
                 for _, b in ipairs(list) do
                     local e = b.entry
                     local name = e.kind == "item" and C_Item.GetItemNameByID(e.id) or e.kind == "spell" and C_Spell.GetSpellName(e.id) or e.id
@@ -2026,6 +2641,112 @@ do
                 end
             end
         end)
+    end
+
+    -- Poisons, stones and scrolls you carry join the sigil by themselves (the user 12-24 picked "auto from bags"): the best rank
+    -- of each ("Instant Poison VI" over "Instant Poison III"), not ones whose kind is on your list already. A row's x on the
+    -- Consumables page hides one (hiddenBy.reminder); dropping it on the sigil brings it back.
+    local ROMAN = { I = 1, II = 2, III = 3, IV = 4, V = 5, VI = 6, VII = 7, VIII = 8, IX = 9, X = 10 }
+    local function baseRank(name)
+        local base, r = name:match("^(.-) ([IVX]+)$")
+        if base and ROMAN[r] then return base, ROMAN[r] end
+        return name, 1
+    end
+    R.BaseRank = baseRank
+    function R:BagCoatings(skip)
+        local C = C_Container
+        if not (C and C.GetContainerNumSlots and C.GetContainerItemID) then return {}, false end
+        local best, wait = {}, false
+        for bag = 0, 4 do
+            for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+                local id = C.GetContainerItemID(bag, slot)
+                if id and not IsSecret(id) then
+                    local cls = C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+                    if cls == nil or cls == 0 then   -- (consumables only)
+                        local w, pend = R.IsWeapon(id)
+                        wait = wait or pend
+                        local nm = C_Item.GetItemNameByID(id)
+                        -- (scrolls too, the user 12-24: "i have not applied my agility scrolls", they weren't on his list;
+                        -- the basic stat scrolls only, 12-26: not a mage's dozens of Comprehension scrolls and imbues)
+                        local scroll = nm and nm:find("^Scroll of ") ~= nil
+                        local name = (w or scroll) and ScrollOK(nm) and nm
+                        if name then
+                            local b, rk = baseRank(name)
+                            if not (skip and skip[b]) and (not best[b] or rk > best[b].r) then best[b] = { id = id, r = rk, w = w and true or nil } end
+                        end
+                    end
+                end
+            end
+        end
+        local out = {}
+        for b, x in pairs(best) do out[#out + 1] = { id = x.id, base = b, weapon = x.w } end
+        table.sort(out, function(a, b) return a.base < b.base end)
+        return out, wait
+    end
+
+    ----------------------------------------------------------------------
+    -- Making poisons when you're out (12-24, the user: "if i need to apply a poison and my poisons are out, how can it
+    -- make it and apply it"). Click 1 opens your Poisons window, click 2 makes them (the craft goes through your own
+    -- click), click 3 coats the hand. What you can make is learned when the Poisons window opens (poisonMake).
+    ----------------------------------------------------------------------
+    R.MAKE_N = 5
+    function R.PoisonsOpen()
+        local T = C_TradeSkillUI
+        if not (R.tradeOpen and T and T.GetBaseProfessionInfo) then return false end
+        local ok, info = pcall(T.GetBaseProfessionInfo)
+        if not ok or type(info) ~= "table" or IsSecret(info.professionName) or type(info.professionName) ~= "string" then return false end
+        return info.professionName:find("Poison") ~= nil
+    end
+    function R:LearnRecipes()
+        if not R.PoisonsOpen() then return end
+        local T = C_TradeSkillUI
+        local ok, ids = pcall(T.GetFilteredRecipeIDs)
+        if not ok or type(ids) ~= "table" then return end
+        VoidBarsCharDB.poisonMake = type(VoidBarsCharDB.poisonMake) == "table" and VoidBarsCharDB.poisonMake or {}
+        local d = VoidBarsCharDB.poisonMake
+        for _, rid in ipairs(ids) do
+            local okI, info = pcall(T.GetRecipeInfo, rid)
+            local okS, sch = pcall(T.GetRecipeSchematic, rid, false)
+            if okI and okS and type(info) == "table" and info.learned and type(sch) == "table" and sch.outputItemID
+                and not IsSecret(sch.outputItemID) then
+                local reag = {}
+                for _, slot in ipairs(sch.reagentSlotSchematics or {}) do
+                    local r1 = slot.reagents and slot.reagents[1]
+                    if r1 and r1.itemID and (slot.quantityRequired or 0) > 0 then reag[#reag + 1] = { r1.itemID, slot.quantityRequired } end
+                end
+                -- (the game's own count of how many you can make includes perks: the user's Legacy points make poisons
+                -- with no reagents, 12-24. More than your reagents allow = this one needs none)
+                local avail = not IsSecret(info.numAvailable) and tonumber(info.numAvailable) or nil
+                local byReag = math.huge
+                for _, r in ipairs(reag) do byReag = math.min(byReag, math.floor((C_Item.GetItemCount(r[1], false, true) or 0) / r[2])) end
+                local free = (#reag == 0) or (avail and avail > 0 and avail > byReag) or nil
+                local was = d[sch.outputItemID]
+                d[sch.outputItemID] = { recipe = rid, n = sch.quantityMin or 1, reag = reag, free = free or (was and was.free) or nil }
+            end
+        end
+        if not self.learnedOnce then
+            self.learnedOnce = true
+            VB:RunOutOfCombat("smartrebuild", function() VB:RebuildSmartBars() end)   -- (what you can make joins the sigil)
+        end
+    end
+    -- how many casts you can make now (at most MAKE_N), and the recipe
+    function R.CanMake(id)
+        local d = VoidBarsCharDB and type(VoidBarsCharDB.poisonMake) == "table" and VoidBarsCharDB.poisonMake
+        local m = d and d[id]
+        if not m then return 0 end
+        if m.free then return R.MAKE_N, m end   -- (no reagents needed: a Legacy perk)
+        if #(m.reag or {}) == 0 then return 0 end
+        local can = R.MAKE_N
+        for _, r in ipairs(m.reag) do can = math.min(can, math.floor((C_Item.GetItemCount(r[1], false, true) or 0) / r[2])) end
+        return math.max(0, can), m
+    end
+    function R:Make(id)
+        if InCombatLockdown() or not R.PoisonsOpen() then return end
+        local n, m = R.CanMake(id)
+        local name = C_Item.GetItemNameByID(id) or "that poison"
+        if n < 1 then VB:Print("not enough reagents for " .. name .. ".") return end
+        local ok, err = pcall(C_TradeSkillUI.CraftRecipe, m.recipe, n)
+        if ok then VB:Print(("making %d %s."):format(n * (m.n or 1), name)) else VB:Print("couldn't make " .. name .. ": " .. tostring(err)) end
     end
 
     function VB:CollectReminder()
@@ -2053,6 +2774,29 @@ do
                 add(entry, true)
             end
         end
+        -- used from your bags, not on the bar: until its buff ends (R.temp)
+        -- poisons and stones you carry (auto, best rank of each)
+        local have = {}
+        for _, e in ipairs(CuratedList("reminder")) do
+            local nm = e.kind == "item" and C_Item.GetItemNameByID(e.id)
+            if nm then have[(baseRank(nm))] = true end
+        end
+        local auto, wait = R:BagCoatings(have)
+        pending = pending or wait
+        for _, x in ipairs(auto) do add({ kind = "item", id = x.id, weaponItem = x.weapon, auto = true }, false) end
+        -- out of one you can make: it stays, so the sigil can make it (best rank of each, reagents in your bags)
+        local inAuto, bestMake = {}, {}
+        for _, x in ipairs(auto) do inAuto[x.base] = true end
+        for id in pairs(type(VoidBarsCharDB.poisonMake) == "table" and VoidBarsCharDB.poisonMake or {}) do
+            local nm = C_Item.GetItemNameByID(id)
+            if nm and R.CanMake(id) > 0 then
+                local b, rk = baseRank(nm)
+                if not have[b] and not inAuto[b] and (not bestMake[b] or rk > bestMake[b].r) then bestMake[b] = { id = id, r = rk } end
+            end
+        end
+        for _, x in pairs(bestMake) do add({ kind = "item", id = x.id, weaponItem = true, auto = true }, false) end
+        for id in pairs(R.temp) do add({ kind = "item", id = id, temp = true }, false) end
+        R.collected = list
         self.Reminder.dirty = true
         return list, pending
     end
@@ -2069,6 +2813,1156 @@ do
         cfg.side = (cfg.x + bar:GetWidth() / 2) < UIParent:GetWidth() / 2 and "left" or "right"
         VB:RebuildSmartBars()   -- the "+" goes to the outer end of the side it's on now
     end
+    ----------------------------------------------------------------------
+    -- The sigil (12-24, the user: "mock it up for in game and lets get rid of our current buff bar"). One small round
+    -- piece instead of the bar: in the middle the next thing you need (a click uses it), around it one small icon per
+    -- kind (weapons, flask, elixirs, scrolls, attack power, food, buffs), lit / fading / missing / covered / clashing,
+    -- and one line under it. The bar's list and logic stay the same (drop items on the sigil, right-click for the menu);
+    -- the bar itself is only hidden, and the menu switches back.
+    ----------------------------------------------------------------------
+    function R.SigilOn() return not (VoidBarsCharDB and VoidBarsCharDB.reminderLook == "bar") end
+    -- (poisons and stones each their own little circle, the user 12-24: "none of the little circles show poisons")
+    local KINDS = { "poison", "stone", "flask", "elixir", "scroll", "power", "food", "buff", "given", "other" }
+    local KIND_NAME = { poison = "Poisons", stone = "Stones & oils", flask = "Flask", elixir = "Elixirs", scroll = "Scrolls", power = "Attack power",
+        food = "Food", buff = "Buffs", given = "From your group", other = "Other" }
+    R.KIND_NAME = KIND_NAME
+    local function kindOf(e)
+        if e.kind == "given" then return "given" end
+        if e.weaponItem or e.weaponSpell then
+            local nm = e.kind == "item" and C_Item.GetItemNameByID(e.id) or ""
+            return nm:find("Poison") and "poison" or "stone"
+        end
+        if e.kind == "buff" then return e.id == WELL_FED and "food" or "buff" end
+        if e.kind == "spell" then return "buff" end
+        local name = e.kind == "item" and C_Item.GetItemNameByID(e.id) or ""
+        if IsFood(e.id) then return "food" end
+        if name:find("^Flask") then return "flask" end
+        if name:find("^Scroll of") then return "scroll" end
+        if name:find("Juju") or name:find("Firewater") or name:find("R%.O%.I%.D%.S") then return "power" end
+        if name:find("Elixir") then return "elixir" end
+        return "other"
+    end
+    R.KindOf = kindOf
+    local GIVEN_BY   -- (below)
+    local function iconOf(e)
+        if e.kind == "given" then local g = GIVEN_BY[e.id]; return g and (R.givenIcon[e.id] or g.icon) end
+        if e.kind == "item" then return C_Item.GetItemIconByID(e.id) end
+        if e.kind == "spell" then return C_Spell.GetSpellTexture(e.id) end
+        if e.kind == "buff" then return e.use and C_Item.GetItemIconByID(e.use) or e.icon end
+    end
+    local function nameOf(e)
+        if e.kind == "given" then local g = GIVEN_BY[e.id]; return g and g.names[1] or tostring(e.id) end
+        return (e.kind == "item" and C_Item.GetItemNameByID(e.id)) or (e.kind == "spell" and C_Spell.GetSpellName(e.id)) or tostring(e.id)
+    end
+    R.NameOf, R.IconOf = nameOf, iconOf
+
+    ----------------------------------------------------------------------
+    -- Where you use each one (12-24, the user: "some stuff i wont use out and about, farming, reg dungeons vs raids, how
+    -- can we determine that"). Each has open world / dungeons / raids / PvP (and can be set to one instance only); the
+    -- sigil only shows and counts what fits where you are now. Starting choices by kind; it notes where you really use
+    -- each one (its buff or coating coming new) and offers to set it after a few uses. Per character.
+    ----------------------------------------------------------------------
+    local PLACES = { "world", "dungeon", "raid", "pvp" }
+    R.PLACES = PLACES
+    R.PLACE_NAME = { world = "Open world", dungeon = "Dungeons", raid = "Raids", pvp = "PvP" }
+    local ALL4 = { world = true, dungeon = true, raid = true, pvp = true }
+    local DEFAULT_WHERE = {
+        poison = ALL4, stone = ALL4, food = ALL4, buff = ALL4, given = ALL4,
+        -- (Thistle Tea, protection and Free Action potions: for bosses and fights, not out farming; the user 12-24)
+        other = { dungeon = true, raid = true, pvp = true },
+        -- (scrolls everywhere: "scrolls are cheap enough i will use in open world", the user 12-24)
+        elixir = { dungeon = true, raid = true }, scroll = ALL4,
+        power = { dungeon = true, raid = true }, flask = { raid = true },
+    }
+    function R.Place()
+        local inInst, kind = IsInInstance()
+        if inInst and kind == "party" then return "dungeon" end
+        if inInst and kind == "raid" then return "raid" end
+        if inInst and (kind == "pvp" or kind == "arena") then return "pvp" end
+        return "world"
+    end
+    function R.InstName()
+        if not (IsInInstance() and GetInstanceInfo) then return nil end
+        local n = GetInstanceInfo()
+        if IsSecret(n) or n == "" then return nil end
+        return n
+    end
+    local function whereDB()
+        VoidBarsCharDB.remindWhere = type(VoidBarsCharDB.remindWhere) == "table" and VoidBarsCharDB.remindWhere or {}
+        return VoidBarsCharDB.remindWhere
+    end
+    -- where it counts: { world, dungeon, raid, pvp, only = instance name }, and whether that's your own choice
+    function R:Where(e)
+        local w = whereDB()[EntryKey(e)]
+        if type(w) == "table" then return w, true end
+        return DEFAULT_WHERE[kindOf(e)] or ALL4, false
+    end
+    -- place = "world" / "dungeon" / "raid" / "pvp" (on = true/false), or "only" (on = an instance name or nil)
+    function R:SetWhere(e, place, on)
+        local cur = self:Where(e)
+        local w = {}
+        for _, p in ipairs(PLACES) do w[p] = cur[p] and true or nil end
+        w.only = cur.only
+        if place == "only" then w.only = on or nil else w[place] = on and true or nil end
+        whereDB()[EntryKey(e)] = w
+        self.dirty = true
+    end
+    function R:Fits(e, place)
+        local w = self:Where(e)
+        if w.only then return (place == nil or place == R.Place()) and R.InstName() == w.only end
+        return w[place or R.Place()] and true or false
+    end
+    local function usesDB()
+        VoidBarsCharDB.remindUses = type(VoidBarsCharDB.remindUses) == "table" and VoidBarsCharDB.remindUses or {}
+        return VoidBarsCharDB.remindUses
+    end
+    function R:NoteUse(key)
+        if not VoidBarsCharDB then return end
+        local d = usesDB()
+        d[key] = type(d[key]) == "table" and d[key] or {}
+        local p = R.Place()
+        d[key][p] = (d[key][p] or 0) + 1
+    end
+    R.LEARN_USES = 4
+    local function joinAnd(list)
+        if #list <= 1 then return list[1] or "" end
+        return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+    end
+    -- every entry on your list (the hidden bar's buttons: the same list the sigil shows)
+    function R:Entries()
+        local out = {}
+        for _, b in ipairs(allEntries()) do out[#out + 1] = b.entry end
+        return out
+    end
+    -- "you've used it 6 times, all in raids": only for ones still on the starting choice, and not refused
+    function R:WhereOffers()
+        local out = {}
+        local no = type(VoidBarsCharDB.remindWhereNo) == "table" and VoidBarsCharDB.remindWhereNo or {}
+        for _, e in ipairs(self:Entries()) do
+            local key = EntryKey(e)
+            local u = usesDB()[key]
+            local w, own = self:Where(e)
+            if type(u) == "table" and not own and not no[key] and not e.temp then
+                local n, places, list, differs = 0, {}, {}, false
+                for _, p in ipairs(PLACES) do
+                    if (u[p] or 0) > 0 then n = n + u[p]; places[p] = true; list[#list + 1] = R.PLACE_NAME[p]:lower() end
+                end
+                for _, p in ipairs(PLACES) do if (places[p] or false) ~= (w[p] or false) then differs = true end end
+                if n >= R.LEARN_USES and differs then
+                    out[#out + 1] = { e = e, places = places, n = n,
+                        text = ("You've used %s %d times, all in %s."):format(nameOf(e), n, joinAnd(list)),
+                        short = ("Set %s to %s only"):format(nameOf(e), joinAnd(list)) }
+                end
+            end
+        end
+        return out
+    end
+    -- the page picks what's on your list too (the user 12-24: "we need users to be able to select what they want and
+    -- where"): consumables in your bags that aren't on it yet, and adding one
+    function R:BagChoices()
+        local have, out = {}, {}
+        for _, x in ipairs(CuratedList("reminder")) do if x.kind == "item" then have[x.id] = true end end
+        local C = C_Container
+        if not (C and C.GetContainerNumSlots and C.GetContainerItemID) then return out end
+        for bag = 0, 4 do
+            for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+                local id = C.GetContainerItemID(bag, slot)
+                if id and not IsSecret(id) and not have[id] then
+                    have[id] = true
+                    local cls = C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+                    local w = R.IsWeapon(id)
+                    if (cls == 0 or w) and C_Item.GetItemSpell(id) and ScrollOK(C_Item.GetItemNameByID(id)) then
+                        out[#out + 1] = { id = id, name = C_Item.GetItemNameByID(id) or ("item " .. id) }
+                    end
+                end
+            end
+        end
+        table.sort(out, function(a, b) return a.name < b.name end)
+        return out
+    end
+    function R:AddItem(id)
+        local list = CuratedList("reminder")
+        for _, x in ipairs(list) do if x.kind == "item" and x.id == id then return end end
+        if #list >= R.ListMax() then VB:Print(("the reminder list is full (%d)."):format(R.ListMax())) return end
+        self.temp[id] = nil
+        HiddenSet("reminder")["item:" .. id] = nil
+        list[#list + 1] = { kind = "item", id = id }
+        VB:RunOutOfCombat("smartrebuild", function() VB:RebuildSmartBars() end)
+    end
+    function R:AcceptWhere(o)
+        local w = {}
+        for p in pairs(o.places) do w[p] = true end
+        whereDB()[EntryKey(o.e)] = w
+        self.dirty = true
+    end
+    function R:RefuseWhere(o)
+        VoidBarsCharDB.remindWhereNo = type(VoidBarsCharDB.remindWhereNo) == "table" and VoidBarsCharDB.remindWhereNo or {}
+        VoidBarsCharDB.remindWhereNo[EntryKey(o.e)] = true
+    end
+
+    ----------------------------------------------------------------------
+    -- Buffs other players give you (12-24, the user: "how do we handle if i have kings and i need to request a new
+    -- kings"). You pick which you want (and which never, like Salvation); they get a rune of their own. A click asks: the
+    -- player whose buff it is, else one in your group who can give it. Never sent without your click; 30 s between asks.
+    -- Your own class's buffs are cast instead. With "share asks" on (both sides, opt-in) the ask goes to a VoidBars user
+    -- as an addon message and shows on their sigil; a buffer also sees who in the group lacks their buffs.
+    ----------------------------------------------------------------------
+    local GIVEN = {
+        { key = "kings", short = "Kings", class = "PALADIN", names = { "Blessing of Kings", "Greater Blessing of Kings" }, icon = "Interface\\Icons\\Spell_Magic_MageArmor" },
+        { key = "might", short = "Might", class = "PALADIN", names = { "Blessing of Might", "Greater Blessing of Might" }, icon = "Interface\\Icons\\Spell_Holy_FistOfJustice" },
+        { key = "wisdom", short = "Wisdom", class = "PALADIN", names = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }, icon = "Interface\\Icons\\Spell_Holy_SealOfWisdom" },
+        { key = "salvation", short = "Salvation", class = "PALADIN", names = { "Blessing of Salvation", "Greater Blessing of Salvation" }, icon = "Interface\\Icons\\Spell_Holy_SealOfSalvation" },
+        { key = "light", short = "Light", class = "PALADIN", names = { "Blessing of Light", "Greater Blessing of Light" }, icon = "Interface\\Icons\\Spell_Holy_PrayerOfHealing02" },
+        { key = "sanctuary", short = "Sanctuary", class = "PALADIN", names = { "Blessing of Sanctuary", "Greater Blessing of Sanctuary" }, icon = "Interface\\Icons\\Spell_Nature_LightningShield" },
+        { key = "fort", short = "Fortitude", class = "PRIEST", names = { "Power Word: Fortitude", "Prayer of Fortitude" }, icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
+        { key = "spirit", short = "Divine Spirit", class = "PRIEST", names = { "Divine Spirit", "Prayer of Spirit" }, icon = "Interface\\Icons\\Spell_Holy_DivineSpirit" },
+        { key = "shadowprot", short = "Shadow Protection", class = "PRIEST", names = { "Shadow Protection", "Prayer of Shadow Protection" }, icon = "Interface\\Icons\\Spell_Shadow_AntiShadow" },
+        { key = "motw", short = "Mark of the Wild", class = "DRUID", names = { "Mark of the Wild", "Gift of the Wild" }, icon = "Interface\\Icons\\Spell_Nature_Regeneration" },
+        { key = "thorns", short = "Thorns", class = "DRUID", names = { "Thorns" }, icon = "Interface\\Icons\\Spell_Nature_Thorns" },
+        { key = "int", short = "Arcane Intellect", class = "MAGE", names = { "Arcane Intellect", "Arcane Brilliance" }, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry" },
+    }
+    GIVEN_BY = {}
+    for _, g in ipairs(GIVEN) do GIVEN_BY[g.key] = g end
+    R.GIVEN, R.GIVEN_BY = GIVEN, GIVEN_BY
+    R.givenIcon = {}
+    R.ASK_WAIT = 30
+    local function wantDB()
+        local fresh = type(VoidBarsCharDB.wantBuffs) ~= "table"
+        VoidBarsCharDB.wantBuffs = fresh and {} or VoidBarsCharDB.wantBuffs
+        -- (only a character that never had buff choices gets the picks: one you switched off stays off, Sol 12-24)
+        if not VoidBarsCharDB.wantSeeded and not fresh then VoidBarsCharDB.wantSeeded = true end
+        if not VoidBarsCharDB.wantSeeded then
+            -- (the user 12-24: they started empty. Picks everyone wants, plus attack power or mana by class; never set
+            -- for you: a "never" is only ever your own choice)
+            VoidBarsCharDB.wantSeeded = true
+            local w = VoidBarsCharDB.wantBuffs
+            local _, c = UnitClass("player")
+            local phys = c == "ROGUE" or c == "WARRIOR" or c == "HUNTER"
+            for _, k in ipairs({ "kings", "motw", "fort" }) do if w[k] == nil then w[k] = "want" end end
+            if phys and w.might == nil then w.might = "want" end
+            if not phys or c == "HUNTER" then
+                for _, k in ipairs({ "wisdom", "int" }) do if w[k] == nil then w[k] = "want" end end
+            end
+        end
+        return VoidBarsCharDB.wantBuffs
+    end
+    function R:Want(key) return VoidBarsCharDB and wantDB()[key] or nil end          -- "want" / "never" / nil (false = off)
+    function R:SetWant(key, v) wantDB()[key] = (v == "want" or v == "never") and v or false; self.dirty = true end   -- (off is saved)
+    local function myClass() local _, c = UnitClass("player"); return c end
+    local function groupUnits()
+        local out = {}
+        if not (IsInGroup and IsInGroup()) then return out end
+        local raid = IsInRaid and IsInRaid()
+        for i = 1, raid and 40 or 4 do
+            local u = (raid and "raid" or "party") .. i
+            if UnitExists(u) and not (UnitIsUnit and UnitIsUnit(u, "player")) then out[#out + 1] = u end
+        end
+        return out
+    end
+    local function unitName(u)
+        local n = GetUnitName and GetUnitName(u, true)
+        if IsSecret(n) then return nil end
+        return n
+    end
+    R.UnitName = unitName
+    -- who to ask: the one whose buff is on you if they're still with you, else one in your group of that class (in range first)
+    function R:AskTarget(g, from)
+        local pick, far
+        for _, u in ipairs(groupUnits()) do
+            local n = unitName(u)
+            local _, c = UnitClass(u)
+            local on = not UnitIsConnected or UnitIsConnected(u)
+            if n and on then
+                if from and n == from then return n end
+                if c == g.class then
+                    local near = UnitInRange and UnitInRange(u)
+                    if IsSecret(near) then near = nil end
+                    if near and not pick then pick = n elseif not far then far = n end
+                end
+            end
+        end
+        return pick or far
+    end
+    local function onYou(g)
+        local t = GetTime()
+        for _, a in ipairs(R.auras or {}) do
+            for _, nm in ipairs(g.names) do
+                if a.name == nm and (a.exp == 0 or a.exp > t) then return a end
+            end
+        end
+    end
+    -- rows for the sigil: the buffs you want (counted when someone here can give it, or it's on you) and never-buffs on you
+    function R:GivenRows()
+        local out = {}
+        if not VoidBarsCharDB then return out end
+        local me = myClass()
+        local warn = (tonumber(VB:BarConfig("reminder").glowMin) or 5) * 60
+        for _, g in ipairs(GIVEN) do
+            local want = wantDB()[g.key]
+            local a = (want == "want" or want == "never") and onYou(g) or nil
+            if a and a.icon then R.givenIcon[g.key] = a.icon end
+            local e = { kind = "given", id = g.key, castSelf = (me == g.class and R.Knows and R.Knows(g.names[1])) or nil }
+            if want == "never" and a then
+                out[#out + 1] = { e = e, g = g, kind = "given", on = false, st = "clash", from = a.from,
+                    why = ("%s is on you, and you set it to never. Right-click it off in your buff row."):format(g.names[1]) }
+            elseif want == "want" then
+                local to = (not e.castSelf) and self:AskTarget(g, a and a.from) or nil
+                e.askable = (e.castSelf or to) and true or nil
+                if a or e.castSelf or to then
+                    local left = a and a.exp > 0 and (a.exp - GetTime()) or nil
+                    -- (a 5 min blessing would always be "running out" with the usual 5 min: a quarter of its time, at most that)
+                    local lim = left and math.max(30, math.min(warn, (a.dur or 0) / 4)) or 0
+                    out[#out + 1] = { e = e, g = g, kind = "given", on = a and true or false, left = left,
+                        soon = (left and left <= lim) and true or false, from = a and a.from, to = to }
+                end
+            end
+        end
+        return out
+    end
+
+    -- the one to ask for (the "from your group" rune): missing first, else what runs out first (your own class's buffs
+    -- are cast by the middle button: a plain rune can't cast)
+    function R:GivenPick(rows)
+        local best
+        for _, x in ipairs(rows or {}) do
+            if x.e and x.e.askable and not x.e.castSelf and x.st ~= "clash" and not x.on then return x end
+        end
+        for _, x in ipairs(rows or {}) do
+            if x.e and x.e.askable and not x.e.castSelf and x.soon and x.left and (not best or x.left < best.left) then best = x end
+        end
+        return best
+    end
+
+    -- asks over the addon channel (opt-in, both sides): HI = "I run VoidBars with asks shared", ASK:<key>:<seconds left>
+    local ASK_PREFIX = "VoidBarsAsk"
+    R.peers, R.asks, R.askedAt = {}, {}, {}
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, ASK_PREFIX) end
+    local function sendAddon(msg, chan, to)
+        if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+        local ok, res = pcall(C_ChatInfo.SendAddonMessage, ASK_PREFIX, msg, chan, to)
+        return ok and res ~= false and (res == nil or res == true or res == 0 or (Enum and Enum.SendAddonMessageResult and res == Enum.SendAddonMessageResult.Success))
+    end
+    local function sharing() return VoidBarsCharDB and VoidBarsCharDB.shareAsks and true or false end
+    function R:Hello()
+        if not sharing() or InCombatLockdown() or not (IsInGroup and IsInGroup()) then return end
+        if self.helloAt and GetTime() - self.helloAt < 10 then return end
+        self.helloAt = GetTime()
+        sendAddon("HI", (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+    end
+    function R:OnAddonMsg(prefix, msg, sender)
+        if prefix ~= ASK_PREFIX or not sharing() or IsSecret(msg) or IsSecret(sender) or type(msg) ~= "string" or type(sender) ~= "string" then return end
+        if sender == unitName("player") then return end
+        if msg == "HI" or msg == "HI2" then
+            local known = self.peers[sender]
+            self.peers[sender] = GetTime()
+            if msg == "HI" and not known then sendAddon("HI2", "WHISPER", sender) end
+            return
+        end
+        local key, left = msg:match("^ASK:(%w+):(%d+)$")
+        local g = key and GIVEN_BY[key]
+        if not g then return end
+        self.peers[sender] = GetTime()
+        self.asks[sender] = { key = key, t = GetTime(), left = tonumber(left) }
+        VB:Print(("%s asks you for %s%s."):format(sender, g.short, (tonumber(left) or 0) > 0 and (" (" .. R.TimeText(tonumber(left)) .. " left)") or ""))
+    end
+    -- asks you got in the last minute: { { who, g, t } }
+    function R:AsksNow()
+        local out = {}
+        for who, x in pairs(self.asks) do
+            if GetTime() - x.t <= 60 and GIVEN_BY[x.key] then out[#out + 1] = { who = who, g = GIVEN_BY[x.key], t = x.t }
+            else self.asks[who] = nil end
+        end
+        table.sort(out, function(a, b) return a.t > b.t end)
+        return out
+    end
+    local function first(n) return n and (n:match("^(%S+)") or n) or "?" end
+    R.FirstName = first
+    function R:Ask(e)
+        local g = e and GIVEN_BY[e.id]
+        if not g then return end
+        local now = GetTime()
+        local was = self.askedAt[g.key]
+        if was and now - was < self.ASK_WAIT then
+            VB:Print(("you asked for %s %d s ago: give them a moment."):format(g.short, math.floor(now - was)))
+            return
+        end
+        local a = onYou(g)
+        local to = self:AskTarget(g, a and a.from)
+        if not to then VB:Print(("nobody in your group can give %s."):format(g.short)) return end
+        local left = a and a.exp > 0 and (a.exp - now) or nil
+        self.askedAt[g.key] = now
+        if sharing() and self.peers[to] and sendAddon(("ASK:%s:%d"):format(g.key, math.floor(left or 0)), "WHISPER", to) then
+            VB:Print(("asked %s for %s (on their VoidBars)."):format(to, g.short))
+            return
+        end
+        local msg = g.short .. " please" .. (left and (" (" .. R.TimeText(left) .. " left)") or "")
+        local sendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        if (VoidBarsCharDB.askVia or "whisper") == "party" then
+            pcall(sendChat, first(to) .. ", " .. msg, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
+        else
+            pcall(sendChat, msg, "WHISPER", nil, to)
+        end
+    end
+    -- for a buffer: who in your group lacks a buff you can give (out of a fight, at most every 5 s): { { g, who = {names} } }
+    local function knows(name)
+        if not (C_Spell and C_Spell.GetSpellInfo) then return false end
+        local ok, i = pcall(C_Spell.GetSpellInfo, name)
+        if not ok or IsSecret(i) or type(i) ~= "table" or IsSecret(i.spellID) then return false end
+        return i.spellID and IsPlayerSpell and IsPlayerSpell(i.spellID) or false
+    end
+    local function unitHas(u, names)
+        for i = 1, 40 do
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, u, i, "HELPFUL")
+            if not ok or IsSecret(a) then return true end   -- (can't read: don't call it missing)
+            if not a then return false end
+            if IsSecret(a.name) then return true end
+            for _, nm in ipairs(names) do if a.name == nm then return true end end
+        end
+        return false
+    end
+    R.Knows = knows
+    function R:MissingMine()
+        if InCombatLockdown() or not (IsInGroup and IsInGroup()) then self.missing = nil return nil end
+        if self.missingAt and GetTime() - self.missingAt < 5 then return self.missing end
+        self.missingAt = GetTime()
+        local me, out = myClass(), {}
+        for _, g in ipairs(GIVEN) do
+            if g.class == me and knows(g.names[1]) then
+                local who = {}
+                for _, u in ipairs(groupUnits()) do
+                    local alive = not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(u))
+                    local on = not UnitIsConnected or UnitIsConnected(u)
+                    if alive and on and not unitHas(u, g.names) then who[#who + 1] = first(unitName(u)) end
+                end
+                if #who > 0 then out[#out + 1] = { g = g, who = who } end
+            end
+        end
+        self.missing = out
+        return out
+    end
+
+    -- every entry with its state: { e, kind, left, on, soon, st, why }
+    -- (only what fits where you are: a raid flask isn't asked for out in the world, the user 12-24. Not counted here:
+    -- R.notHere, names for the tooltip. A temp one from your bags shows wherever you used it)
+    -- A hand holding a weapon with no coating at all, that none of your coatings has been on: a coating claims it (the
+    -- one on your other hand first, else the first on your list). The user 12-24: "why did it only suggest applying 1
+    -- stone when i have 2 weapons": a coating only watched the hands it had been seen on. { [entry key] = slot }
+    local HAND = { [16] = "Main hand", [17] = "Off hand" }
+    -- (12-24, auto from bags: you carry several poisons but have two hands. On Forever a weapon holds a poison AND a stone
+    -- at once (live 12-24: Instant Poison and Dense Sharpening Stone both on his main hand), so each hand has a poison spot
+    -- and a stone spot. Each empty spot gets ONE coating of that kind: the one last there, else the one on your other hand,
+    -- else the first you carry. The rest are spares.)
+    -- your picks (right-click the middle, the user 12-24: "i may want a different poison, or a different scroll"):
+    -- { ["poison:16"] = itemID, ["poison:17"], ["stone:16"], ["stone:17"], scroll = itemID }; none = automatic
+    local function prefDB()
+        VoidBarsCharDB.prefer = type(VoidBarsCharDB.prefer) == "table" and VoidBarsCharDB.prefer or {}
+        return VoidBarsCharDB.prefer
+    end
+    R.PrefDB = prefDB
+    function R:BareHands(list)
+        local out, ench = {}, self.ench
+        self.kindOn = nil
+        self.switch = {}
+        if not ench then return out end
+        -- which kind each coating on a hand is: from your coatings (their known enchant, where each was seen); one we
+        -- don't know: with charges a poison, else a stone
+        local cat = {}
+        for _, e in ipairs(list) do
+            if e.weaponItem then
+                local k = kindOf(e)
+                local _, sid = ownSpell(e)
+                if sid and ENCH[sid] then cat[ENCH[sid]] = k end
+                local r = recs()[EntryKey(e)]
+                for _, id in pairs(r and r.slots or {}) do cat[id] = k end
+            end
+        end
+        local function kindOn(slot, k)
+            for id in pairs(ench[slot] or {}) do
+                local c = cat[id]
+                -- 12-26 (Astra): a coating we don't know and that has no charges (Crippling runs out by time) was
+                -- called a stone, so with the poison no longer in your bags the sigil asked to coat a poisoned hand while
+                -- the poison alarm (which goes by the coating's kind) stayed quiet. Same rule as the alarm: the kind
+                -- the game gives, against this character's poison kind; else charges as before.
+                local pk = VoidBarsCharDB and VoidBarsCharDB.poisonType
+                local ek = R.enchKind and R.enchKind[slot] and R.enchKind[slot][id]
+                if not c and pk ~= nil and ek ~= nil then c = (ek == pk) and "poison" or "stone" end
+                if not c then
+                    local ch = R.chg and R.chg[slot]
+                    c = (ch and ch.id == id and (ch.n or 0) > 0) and "poison" or "stone"
+                end
+                if c == k then return true end
+            end
+            return false
+        end
+        self.kindOn = kindOn
+        for _, k in ipairs({ "poison", "stone" }) do
+            local coat = {}
+            for i, e in ipairs(list) do
+                if e.weaponItem and not e.temp and kindOf(e) == k and ((C_Item.GetItemCount(e.id, false, true) or 0) > 0 or R.CanMake(e.id) > 0) then
+                    coat[#coat + 1] = { e = e, k = EntryKey(e), o = i }
+                end
+            end
+            local claimed = {}
+            local function onSlot(e, slot)
+                local r = recs()[EntryKey(e)]
+                if r and r.slots and r.slots[slot] and ench[slot] and ench[slot][r.slots[slot]] then return true end
+                local _, sid = ownSpell(e)
+                return sid and ENCH[sid] and ench[slot] and ench[slot][ENCH[sid]] and true or false
+            end
+            -- your picks first, for both hands: fills a hand, or switches what's there; an automatic fill never takes the
+            -- other hand's pick (Sol 12-24)
+            local filled, reserved = {}, {}
+            for _, slot in ipairs({ 16, 17 }) do
+                local pid, pc = prefDB()[k .. ":" .. slot], nil
+                for _, c in ipairs(coat) do if c.e.id == pid then pc = c end end
+                if pc and R.HasWeapon(slot) and not onSlot(pc.e, slot) then
+                    reserved[pc.k] = true
+                    if not claimed[pc.k] then
+                        claimed[pc.k] = true; out[pc.k] = slot; filled[slot] = true
+                        if kindOn(slot, k) then self.switch[pc.k] = true end
+                    end
+                end
+            end
+            for _, slot in ipairs({ 16, 17 }) do
+                if not filled[slot] and R.HasWeapon(slot) and not kindOn(slot, k) then
+                    local other, pick = slot == 16 and 17 or 16, nil
+                    for _, c in ipairs(coat) do
+                        local r = recs()[c.k]
+                        if not pick and not claimed[c.k] and not reserved[c.k] and r and r.slots and r.slots[slot] then pick = c end
+                    end
+                    for _, c in ipairs(coat) do
+                        local r = recs()[c.k]
+                        local onOther = r and r.slots and r.slots[other] and ench[other] and ench[other][r.slots[other]]
+                        if not pick and not claimed[c.k] and not reserved[c.k] and onOther then pick = c end
+                    end
+                    for _, c in ipairs(coat) do if not pick and not claimed[c.k] and not reserved[c.k] then pick = c end end
+                    if pick then claimed[pick.k] = true; out[pick.k] = slot end
+                end
+            end
+        end
+        return out
+    end
+    -- skipped for this run (the user 12-25: an elixir "sometimes I may want to use it, sometimes I don't"): kept over a
+    -- /reload, gone once you leave or enter an instance (out in the world: after an hour)
+    local function runId()
+        if IsInInstance and IsInInstance() then
+            local name, _, _, _, _, _, _, id = GetInstanceInfo()
+            return "i:" .. tostring(id or name)
+        end
+        return "world"
+    end
+    function R.SkipDB()
+        VoidBarsCharDB = VoidBarsCharDB or {}
+        local s = VoidBarsCharDB.skipRun
+        local now = time()
+        if type(s) ~= "table" or s.run ~= runId() or (s.run == "world" and now - (s.t or 0) > 3600) then
+            s = { run = runId(), t = now, keys = {}, round = 0 }
+            VoidBarsCharDB.skipRun = s
+        end
+        return s
+    end
+    -- a skip lasts this round: once everything is set and something comes due again, it's back with it (the user 12-25:
+    -- "shift click, and then I skip it for this run ... the next 30 minutes I might want to use it")
+    function R:Skipped(e)
+        local s = R.SkipDB()
+        local k = s.keys[EntryKey(e)]
+        return type(k) == "table" and k.round == (s.round or 0)
+    end
+    function R:Skip(e, on)
+        local s = R.SkipDB()
+        s.keys[EntryKey(e)] = on and { name = R.NameOf(e), round = s.round or 0 } or nil
+        R.dirty = true
+        R:SigilRender()
+    end
+    function R:SigilRows()
+        local out, skip = {}, {}
+        local skipped = {}
+        local spares = {}
+        local empty = {}
+        local place = R.Place()
+        local list = allEntries()
+        local entries = {}   -- (only what counts here may claim a bare hand, Sol 12-24)
+        for _, b in ipairs(list) do if b.entry.temp or (self:Fits(b.entry, place) and not self:Skipped(b.entry)) then entries[#entries + 1] = b.entry end end
+        self.bare = self:BareHands(entries)
+        for _, b in ipairs(list) do
+            local e = b.entry
+            if not e.temp and self:Skipped(e) then
+                skipped[#skipped + 1] = nameOf(e)
+            elseif e.temp or self:Fits(e, place) then
+                local left, on, soon = self:State(e)
+                local st, why = self:Smart(e, on)
+                -- coatings: a bare weapon hand's one pick says "use" (everywhere: coatings fit every place); one not on any
+                -- hand with no bare hand to fill is a spare (not counted, not asked for)
+                local spare = false
+                -- (out of it and can't make it: not counted, "out of" in the tooltip; the user 12-24, "3 of 9 ready")
+                local out0 = e.kind == "item" and not e.temp and (C_Item.GetItemCount(e.id, false, true) or 0) == 0
+                    and not (e.weaponItem and R.CanMake(e.id) > 0) and not on
+                if out0 then empty[#empty + 1] = nameOf(e) end
+                if out0 then
+                    -- (skipped below)
+                elseif e.weaponItem then
+                    local slot = self.bare[EntryKey(e)]
+                    if slot then st, why = "use", self.switch[EntryKey(e)] and (HAND[slot] .. ": switch to your pick.") or (HAND[slot] .. " has none: use it.")
+                    elseif not on then spare = true
+                    else st, why = nil, nil end
+                end
+                if out0 then
+                    -- nothing: listed as "out of"
+                elseif spare then
+                    local k = kindOf(e)
+                    spares[k] = spares[k] or {}
+                    table.insert(spares[k], nameOf(e))
+                else
+                    out[#out + 1] = { e = e, kind = kindOf(e), left = left, on = on, soon = soon, st = st, why = why }
+                end
+            else
+                skip[#skip + 1] = nameOf(e)
+            end
+        end
+        for _, x in ipairs(self:GivenRows()) do
+            if x.st == "clash" or self:Fits(x.e, place) then out[#out + 1] = x end
+        end
+        -- scrolls don't stack (the user 12-24): one on = done, the rest spare; none on = only your pick (else the first)
+        local sc = {}
+        for _, x in ipairs(out) do if x.kind == "scroll" then sc[#sc + 1] = x end end
+        if #sc > 1 then
+            local keep
+            for _, x in ipairs(sc) do if x.on and not keep then keep = x end end
+            if not keep then
+                local pid = prefDB().scroll
+                for _, x in ipairs(sc) do if x.e.id == pid and x.st ~= "covered" and x.st ~= "clash" then keep = x end end
+                for _, x in ipairs(sc) do if not keep and x.st ~= "covered" and x.st ~= "clash" then keep = x end end
+                keep = keep or sc[1]
+            end
+            local kept = {}
+            for _, x in ipairs(out) do
+                if x.kind == "scroll" and x ~= keep then
+                    spares.scroll = spares.scroll or {}
+                    table.insert(spares.scroll, nameOf(x.e))
+                else
+                    kept[#kept + 1] = x
+                end
+            end
+            out = kept
+        end
+        self.notHere, self.spares, self.empty, self.skippedNow = skip, spares, empty, skipped
+        return out
+    end
+    -- the next thing to do: something missing you carry (weapons first, buffs from others last), else what runs out first
+    -- (cheapest first, the user 12-24: "my poisons first, then stones, then food, the elixers then flasks, buffs can go at
+    -- the very beg or very end")
+    local NEXT_ORDER = { poison = 1, stone = 2, food = 3, scroll = 4, elixir = 5, power = 6, other = 7, flask = 8, buff = 9, given = 10 }
+    local function nextRank(x)
+        return NEXT_ORDER[x.kind] or 7
+    end
+    function R:SigilNext(rows, any)
+        local best
+        local function can(e)
+            if e.kind == "given" then return e.askable end   -- (someone here can give it, or it's your own spell)
+            local carry = e.kind ~= "item" or (C_Item.GetItemCount(e.id, false, true) or 0) > 0 or (e.weaponItem and R.CanMake(e.id) > 0)
+            local usable = e.kind == "item" or (e.kind == "buff" and e.use) or e.kind == "spell"
+            return usable and carry and not e.temp
+        end
+        -- missing and running low together, cheapest first: a poison running low comes before a missing elixir (the user
+        -- 12-25: an elixir he left out sat in the middle and would have kept his poisons and stones from coming up).
+        -- The same kind: missing first, then the one with the least time left.
+        local bestR, bestWhy
+        for _, x in ipairs(rows) do
+            -- (one bare hand while the other has a coating counts as missing too, Sol 12-24)
+            if can(x.e) and x.st ~= "covered" and x.st ~= "clash" then
+                local miss = not x.on or x.st == "use"
+                if miss or (x.soon and x.left) then
+                    local r = nextRank(x) * 2 + (miss and 0 or 1)
+                    if not best or r < bestR or (r == bestR and not miss and x.left < (best.left or 1e9)) then
+                        best, bestR, bestWhy = x, r, miss and "missing" or "soon"
+                    end
+                end
+            end
+        end
+        if best then return best, bestWhy end
+        -- (a little circle's own click: with nothing missing or running out, the one that runs out first)
+        if any then
+            for _, x in ipairs(rows) do
+                if can(x.e) and x.st ~= "clash" and (not best or (x.left or 1e9) < (best.left or 1e9)) then best = x end
+            end
+            if best then return best, "refresh" end
+        end
+    end
+    -- one kind's state: all covered / a clash / none up / some up / one running out / all up
+    local function kindState(list)
+        local on, covered, clash, soon = 0, 0, false, false
+        for _, x in ipairs(list) do
+            if x.on and x.st ~= "use" then on = on + 1 end   -- (a bare hand isn't ready)
+            if x.st == "covered" then covered = covered + 1 end
+            if x.st == "clash" then clash = true end
+            if x.soon then soon = true end
+        end
+        if covered == #list then return "covered", on + covered end
+        if clash then return "clash", on + covered end
+        if on + covered == 0 then return "missing", 0 end
+        if on + covered < #list then return "part", on + covered end
+        if soon then return "soon", on + covered end
+        return "up", on + covered
+    end
+
+    local SG, SGB   -- the sigil, its secure middle button (made at load: only then may a click use an item)
+    -- the Void look (the user 12-25 picked icy blue for every everyday Void piece): icy blue = all good / the Void rim; the
+    -- meaning colours stay: green = do this now (the pulse), gold = running low, orange = part, red = clash; covered = quiet
+    local ICE = { 0.56, 0.84, 1 }
+    -- (12-25: the "click me" ring and the rings around each kind are VoidCraft's gold now, not green; it still pulses)
+    local GOLD = { 0.94, 0.69, 0.25 }
+    local SCOL = { up = ICE, soon = { 1, 0.82, 0.3 }, missing = GOLD, part = { 1, 0.65, 0.3 },
+        covered = { 0.5, 0.6, 0.72 }, clash = { 1, 0.3, 0.25 } }
+    -- round: the game's mask textures (Texture:SetMask isn't on this client; the first build showed a square, 12-24)
+    local function round(t)
+        local p = t.GetParent and t:GetParent()
+        if not (p and p.CreateMaskTexture and t.AddMaskTexture) then return end
+        local m = p:CreateMaskTexture()
+        if not m then return end
+        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+        m:SetAllPoints(t)
+        t:AddMaskTexture(m)
+    end
+    local function buildSigil()
+        SG = CreateFrame("Frame", "VoidBarsSigil", UIParent)
+        SG:SetScale(1.7)   -- (bigger, the user 12-24: 1.35 then "bigger"; set before its secure button exists)
+        SG:SetSize(96, 110)
+        SG:SetPoint("BOTTOM", UIParent, "BOTTOM", 330, 150)
+        SG:SetFrameStrata("MEDIUM")
+        SG:EnableMouse(true)
+        SG.halo = SG:CreateTexture(nil, "BACKGROUND")
+        SG.halo:SetSize(78, 78); SG.halo:SetPoint("TOP", 0, -2)
+        -- deep void navy, round, with the icy rim and its glow fading inward (VoidCraft's frame, in a circle)
+        SG.halo:SetColorTexture(0.035, 0.05, 0.09, 0.82); round(SG.halo)
+        SG.rim = SG:CreateTexture(nil, "BACKGROUND", nil, 1)
+        SG.rim:SetTexture("Interface\\AddOns\\VoidBars\\Media\\sigilrim.tga")
+        SG.rim:SetAllPoints(SG.halo)
+        SG.rim:SetVertexColor(ICE[1], ICE[2], ICE[3], 0.6)   -- (toned to match VoidCraft's frame rim, 12-25)
+        SG.ring = SG:CreateTexture(nil, "BORDER")
+        SG.ring:SetSize(48, 48); SG.ring:SetPoint("CENTER", SG.halo)
+        round(SG.ring)
+        local ag = SG:CreateAnimationGroup()
+        ag:SetLooping("BOUNCE")
+        local a = ag:CreateAnimation("Alpha"); a:SetFromAlpha(0.45); a:SetToAlpha(1); a:SetDuration(0.9); a:SetSmoothing("IN_OUT")
+        a:SetTarget(SG.ring)
+        SG.pulse = ag
+        SG.sats = {}
+        for i = 1, #KINDS do
+            local s = CreateFrame("Frame", nil, SG)
+            s:SetSize(17, 17)
+            s.ring = s:CreateTexture(nil, "BORDER"); s.ring:SetAllPoints(); round(s.ring)
+            s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetPoint("TOPLEFT", 2, -2); s.icon:SetPoint("BOTTOMRIGHT", -2, 2); round(s.icon)
+            s.n = s:CreateFontString(nil, "OVERLAY"); s.n:SetFont(VB.FONT or STANDARD_TEXT_FONT, 8, "OUTLINE"); s.n:SetPoint("CENTER", 0, 0)   -- (on the icon itself: at the corner "0/2" crowded the rim, 12-25)
+            s:EnableMouse(true)
+            s:SetScript("OnEnter", function(f)
+                if not f.kind then return end
+                GameTooltip:SetOwner(f, "ANCHOR_TOP")
+                GameTooltip:AddLine(KIND_NAME[f.kind])
+                for _, x in ipairs(f.rows or {}) do
+                    local t = x.on and (x.left and R.TimeText(x.left) or "on") or (x.st == "covered" and "covered") or (x.st == "clash" and "clashes") or "missing"
+                    local c = x.st == "clash" and { 1, 0.45, 0.4 } or x.st == "covered" and { 0.6, 0.75, 1 } or (not x.on) and { 1, 0.5, 0.4 } or x.soon and { 1, 0.82, 0.3 } or { 1, 1, 1 }
+                    GameTooltip:AddDoubleLine(nameOf(x.e), t, 1, 1, 1, c[1], c[2], c[3])
+                    if x.why and x.st == "clash" then GameTooltip:AddLine("   " .. x.why, c[1], c[2], c[3], true) end
+                end
+                if R.spares and R.spares[f.kind] then
+                    GameTooltip:AddLine("Spare: " .. table.concat(R.spares[f.kind], ", "), 0.55, 0.55, 0.6, true)
+                end
+                local x = f.kind == "given" and R:GivenPick(f.rows)
+                if x then
+                    GameTooltip:AddLine(x.e.castSelf and ("Click: cast " .. x.g.names[1]) or ("Click: ask " .. R.FirstName(x.to) .. " for " .. x.g.short), 0.4, 1, 0.4)
+                end
+                GameTooltip:Show()
+            end)
+            s:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            -- a click on the "from your group" rune asks for the one that's missing or runs out first (never after a drag)
+            s:SetScript("OnMouseDown", function(f) f.vbDragged = nil end)
+            s:HookScript("OnDragStart", function(f) f.vbDragged = true end)
+            s:SetScript("OnMouseUp", function(f, btn)
+                if f.vbDragged or btn ~= "LeftButton" or f.kind ~= "given" then return end
+                local x = R:GivenPick(f.rows)
+                if x and not x.e.castSelf then R:Ask(x.e) end
+            end)
+            s:Hide()
+            SG.sats[i] = s
+        end
+        SGB = CreateFrame("Button", "VoidBarsSigilButton", SG, "SecureActionButtonTemplate")
+        -- (a secure button may only be anchored to a frame, never to a texture: "Cannot anchor protected frames to
+        -- regions", live 12-24. The halo is 78 high at TOP -2, so its middle is 41 under the top)
+        SGB:SetSize(40, 40); SGB:SetPoint("CENTER", SG, "TOP", 0, -41)
+        -- (on release only: pressing to drag it must not use the item; a release after a drag is no click)
+        SGB:RegisterForClicks("AnyUp")
+        -- (and act on that release: with "cast on key down" on, the game waits for a press that never comes, so a click on
+        -- the sigil did nothing, live 12-24)
+        SGB:SetAttribute("useOnKeyDown", false)
+        SGB:SetAttribute("shift-type2", "vbnoop")
+        SGB:SetAttribute("type2", "vbnoop")   -- (right-click picks, never uses)
+        SGB:SetAttribute("shift-type1", "vbnoop")   -- (Shift + click skips the thing this round, never uses it)
+        -- every other modified left click never uses either: with no rule for the exact keys held, the secure button falls
+        -- back to the plain click's action, so Alt + click and Alt + Shift + click used the item (the user 12-25; the Lua
+        -- side saw Shift and skipped it too). Prefix order is Blizzard's: alt-ctrl-shift-
+        for _, m in ipairs({ "alt-", "ctrl-", "alt-ctrl-", "alt-shift-", "ctrl-shift-", "alt-ctrl-shift-" }) do
+            SGB:SetAttribute(m .. "type1", "vbnoop")
+            SGB:SetAttribute(m .. "type2", "vbnoop")   -- (right clicks only open menus, whatever is held)
+        end
+        SGB.icon = SGB:CreateTexture(nil, "ARTWORK"); SGB.icon:SetAllPoints(); round(SGB.icon)
+        local hl = SGB:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15); round(hl)
+        SGB.tm = SGB:CreateFontString(nil, "OVERLAY"); SGB.tm:SetFont(VB.FONT or STANDARD_TEXT_FONT, 11, "OUTLINE"); SGB.tm:SetPoint("CENTER", 0, -1)
+        SG.line = SG:CreateFontString(nil, "OVERLAY"); SG.line:SetFont(VB.FONT or STANDARD_TEXT_FONT, 10, "OUTLINE")
+        SG.line:SetPoint("TOP", SG.halo, "BOTTOM", 0, -1); SG.line:SetWidth(150); SG.line:SetWordWrap(true)
+        SG.count = SG:CreateFontString(nil, "OVERLAY"); SG.count:SetFont(VB.FONT or STANDARD_TEXT_FONT, 9, "OUTLINE")
+        SG.count:SetPoint("TOP", SG.line, "BOTTOM", 0, -1)
+        SGB:SetScript("PostClick", function(self, button, down)
+            if down then return end
+            -- click log (the user 12-25: "I did shift click to skip things and it still used them"): every click on the
+            -- middle, with the keys held, what it showed and what the secure button was set to do; last 60 kept
+            do
+                VoidBarsCharDB = VoidBarsCharDB or {}
+                local L = VoidBarsCharDB.sigilLog
+                if type(L) ~= "table" then L = {}; VoidBarsCharDB.sigilLog = L end
+                local e = self.vbNext
+                L[#L + 1] = ("%s %s%s%s%s show=%s type=%s item=%s shift1=%s inst=%s"):format(date("%m-%d %H:%M:%S"),
+                    IsShiftKeyDown() and "shift-" or "", IsControlKeyDown() and "ctrl-" or "", IsAltKeyDown() and "alt-" or "",
+                    tostring(button), e and tostring(R.NameOf(e)) or "-", tostring(self:GetAttribute("type")),
+                    tostring(self:GetAttribute("item") or self:GetAttribute("spell")), tostring(self:GetAttribute("shift-type1")),
+                    tostring((IsInInstance and IsInInstance()) and (GetInstanceInfo()) or "world"))
+                while #L > 60 do table.remove(L, 1) end
+            end
+            if self.vbFight and InCombatLockdown() and not IsModifierKeyDown() and (button == "LeftButton" or button == "RightButton") then
+                local hand = button == "LeftButton" and 16 or 17
+                local e = self.vbFight[hand]
+                if e then
+                    if not self.vbFight.used[hand] then
+                        self.vbFight.used[hand] = true
+                        R.lastCoat = { id = e.id, t = GetTime() }
+                        R:Used(e)
+                        R.dirty = true
+                        R:SigilRender()
+                    end
+                    return
+                end
+            end
+            if button == "RightButton" and IsShiftKeyDown() then R:Menu(self) return end
+            if button == "RightButton" then R:ChoiceMenu(self) return end
+            if button ~= "LeftButton" then return end
+            -- (in a fight the middle may show another hand's coating than it was armed with: skip what it shows; Astra 12-25)
+            local e = (InCombatLockdown() and self.vbFight and self.vbFightHand and self.vbFight[self.vbFightHand]) or self.vbNext
+            if IsShiftKeyDown() then if e and not e.temp then R:Skip(e, true) end return end   -- (Shift with any other key too)
+            if IsAltKeyDown() or IsControlKeyDown() then return end   -- (did nothing: never counted as used)
+            if self.vbMake then R:Make(self.vbMake) return end   -- (the Poisons window is open: make them)
+            -- a buff someone else gives: the click asks them (your own class's is cast by the button itself)
+            if e and e.kind == "given" then
+                if not e.castSelf then R:Ask(e) end
+            elseif e then
+                R:Used(e)
+            end
+        end)
+        -- in a fight (the user 12-25: coatings CAN go on mid-fight on Forever): left click = main hand, right click = off
+        -- hand, each ONCE per fight. A secure snippet (allowed in combat) turns a hand off after its click, so a second
+        -- click can never coat the same hand again; the attributes themselves are set out of combat (PLAYER_REGEN_DISABLED)
+        local SH = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+        SH:WrapScript(SGB, "PostClick", [[
+            if not self:GetAttribute("vb-fight") or IsModifierKeyDown() then return end
+            if button == "LeftButton" then self:SetAttribute("type1", "vbnoop")
+            elseif button == "RightButton" then self:SetAttribute("type2", "vbnoop") end
+        ]])
+        R.SH = SH
+        SGB:SetScript("OnReceiveDrag", function() VB:AddCursorTo("reminder", "reminder") end)
+        local function tip(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+            GameTooltip:AddLine("Your consumables  |cff8c8c9e(" .. R.PLACE_NAME[R.Place()]:lower() .. ")|r")
+            for _, a in ipairs(R:AsksNow()) do
+                GameTooltip:AddLine(("%s asks you for %s (%d s ago)"):format(a.who, a.g.short, math.floor(GetTime() - a.t)), 0.4, 0.85, 1)
+            end
+            for _, m in ipairs(R.missing or {}) do
+                GameTooltip:AddLine(("No %s: %s"):format(m.g.short, table.concat(m.who, ", ")), 0.4, 0.85, 1, true)
+            end
+            for _, x in ipairs(R:SigilRows()) do
+                local t = x.on and (x.left and R.TimeText(x.left) or "on") or (x.st == "covered" and "no need") or (x.st == "clash" and "clashes") or "missing"
+                local c = x.st == "clash" and { 1, 0.45, 0.4 } or x.st == "covered" and { 0.6, 0.75, 1 } or (not x.on) and { 1, 0.5, 0.4 } or x.soon and { 1, 0.82, 0.3 } or { 1, 1, 1 }
+                GameTooltip:AddDoubleLine(nameOf(x.e), t, 1, 1, 1, c[1], c[2], c[3])
+                if x.why and (x.st == "covered" or x.st == "clash") then GameTooltip:AddLine("   " .. x.why, c[1], c[2], c[3], true) end
+            end
+            for k, names in pairs(R.spares or {}) do
+                GameTooltip:AddLine("Spare " .. KIND_NAME[k]:lower() .. " (both hands coated): " .. table.concat(names, ", "), 0.55, 0.55, 0.6, true)
+            end
+            if R.empty and #R.empty > 0 then
+                GameTooltip:AddLine("Out of (buy or make more): " .. table.concat(R.empty, ", "), 1, 0.6, 0.4, true)
+            end
+            if R.notHere and #R.notHere > 0 then
+                GameTooltip:AddLine("Not counted here: " .. table.concat(R.notHere, ", "), 0.55, 0.55, 0.6, true)
+            end
+            if R.skippedNow and #R.skippedNow > 0 then
+                GameTooltip:AddLine("Skipped this run: " .. table.concat(R.skippedNow, ", ") .. " (back next round, or right-click: bring back)", 0.55, 0.55, 0.6, true)
+            end
+            local offer = R:WhereOffers()[1]
+            if offer then GameTooltip:AddLine("Learned: " .. offer.text .. " (menu or VoidBars window to set it)", 1, 0.82, 0.3, true) end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Click: use what it shows. Shift+click: skip it this round (it comes back next round). Right-click: pick your poison, stone or scroll. Shift+Right-click: more. Drop an item here to add it.", 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end
+        SGB:SetScript("OnEnter", tip)
+        SGB:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        SG:Hide()
+    end
+    -- (never let the sigil cost you your bars: a failure here is reported, the rest of the file still loads. The first
+    -- build called VB.Move at file load, before your saved settings exist, and the error took every smart bar with it)
+    local okSigil, errSigil = pcall(buildSigil)
+    if not okSigil then
+        SG = nil
+        local eh = geterrorhandler and geterrorhandler()
+        if eh then eh(errSigil) end
+    end
+    R.SG, R.SGB = SG, SGB
+
+    function R:SigilRender()
+        if not SG then return end
+        -- shown by a state driver (it holds a secure button): on with the sigil look and the Reminder bar switched on,
+        -- hidden in pet battles and vehicles like the bar was (Sol 12-24)
+        local want = self.SigilOn() and VB:BarConfig("reminder").enabled ~= false
+        if not InCombatLockdown() and SG.vbWant ~= want then
+            SG.vbWant = want
+            RegisterStateDriver(SG, "visibility", want and "[petbattle][vehicleui][overridebar] hide; show" or "hide")
+        end
+        if not want then return end
+        -- your size (VoidBars window, Consumables > Look); only out of a fight: it holds a secure button
+        local sc = VoidBarsCharDB and tonumber(VoidBarsCharDB.sigilScale) or 1.7
+        if not InCombatLockdown() and SG.GetScale and math.abs((SG:GetScale() or 1) - sc) > 0.01 then SG:SetScale(sc) end
+        if not SG.vbPlaced then
+            if InCombatLockdown() then return end
+            SG.vbPlaced = true
+            -- first time: where the Reminder bar sat (then wherever you drag it, kept in positions.sigil)
+            local pos = VoidBarsCharDB and type(VoidBarsCharDB.positions) == "table" and VoidBarsCharDB.positions.sigil
+            local bar = VB.bars and VB.bars.reminder
+            if not pos and bar and bar.GetCenter and bar:GetCenter() then
+                SG:ClearAllPoints()
+                SG:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, -36)
+            end
+            -- drag to move, kept (set up here: your saved settings exist by now, they didn't at file load)
+            if not SG.vbMoveSet and VB.Move and VoidBarsCharDB then
+                SG.vbMoveSet = true
+                VB.Move(SG, { db = function() return VoidBarsCharDB end, key = "sigil" })
+                -- (grab it anywhere: the middle and the small icons too; a click still uses the item, the user 12-24)
+                if VB.MoveHandle then
+                    VB.MoveHandle(SG, SGB)
+                    for _, s in ipairs(SG.sats) do VB.MoveHandle(SG, s) end
+                end
+            end
+        end
+        local rows = self:SigilRows()
+        local by = {}
+        for _, x in ipairs(rows) do by[x.kind] = by[x.kind] or {}; table.insert(by[x.kind], x) end
+        local kinds = {}
+        for _, k in ipairs(KINDS) do if by[k] then kinds[#kinds + 1] = k end end
+        -- the ring: one small icon per kind, on an arc around the middle
+        local total, ready, worst = #rows, 0, "up"
+        local RANK = { clash = 6, missing = 5, part = 4, soon = 3, covered = 2, up = 1 }
+        for i, s in ipairs(SG.sats) do
+            local k = kinds[i]
+            if k then
+                local st, n = kindState(by[k])
+                ready = ready + n
+                if RANK[st] > RANK[worst] then worst = st end
+                local c = SCOL[st]
+                local ang = (i - 1) / #kinds * math.pi * 2 + math.pi / 2
+                s:ClearAllPoints()
+                local rad = #kinds > 6 and 37 or 33   -- (more room when there are many)
+                s:SetPoint("CENTER", SG.halo, "CENTER", math.cos(ang) * rad, math.sin(ang) * rad)
+                s.ring:SetColorTexture(c[1], c[2], c[3], (st == "missing" or st == "covered") and 0.55 or 0.95)
+                s.icon:SetTexture(iconOf(by[k][1].e))
+                s.icon:SetDesaturated(st == "missing" or st == "covered")
+                s.icon:SetVertexColor(st == "covered" and 0.6 or 1, st == "covered" and 0.7 or 1, 1)
+                s.n:SetText((#by[k] > 1 and n < #by[k]) and (n .. "/" .. #by[k]) or "")
+                s.n:SetTextColor(c[1], c[2], c[3])
+                s.kind, s.rows = k, by[k]
+                s:Show()
+            else
+                s.kind, s.rows = nil, nil
+                s:Hide()
+            end
+        end
+        -- the middle: the next thing to do (in a fight: what a click will really use, it can't change until the fight ends)
+        local nx, why = self:SigilNext(rows)
+        -- a new round: everything was set and now something is due; skips from the last round come back with it
+        if not InCombatLockdown() then
+            local sk = R.SkipDB()
+            if not nx then sk.wasSet = true
+            elseif sk.wasSet then
+                sk.wasSet = false
+                sk.round = (sk.round or 0) + 1
+                if next(sk.keys) then wipe(sk.keys); R.dirty = true; return self:SigilRender() end
+            end
+        end
+        local coatOff = InCombatLockdown() and SGB.vbCoatOff
+        if not InCombatLockdown() then SGB.vbCoatOff = nil end
+        if InCombatLockdown() and SGB.vbFight then
+            -- (the hand that needs one now; a hand already done this fight is skipped; "missing" = the pulse, the flash the
+            -- user asked for 12-25)
+            nx, SGB.vbFightHand = nil, nil
+            for _, hand in ipairs({ 16, 17 }) do
+                local e = SGB.vbFight[hand]
+                if e and not nx and not SGB.vbFight.used[hand] and self.kindOn and not self.kindOn(hand, kindOf(e)) then
+                    for _, x in ipairs(rows) do if EntryKey(x.e) == EntryKey(e) then nx = x end end
+                    nx = nx or { e = e }
+                    SGB.vbFightHand = hand
+                end
+            end
+            if nx then why = "missing" end
+        elseif InCombatLockdown() and SGB.vbKey then
+            local armed = SGB.vbNext
+            nx = nil
+            for _, x in ipairs(rows) do if armed and EntryKey(x.e) == SGB.vbNextKey then nx = x end end
+            if nx then why = (nx.on and not (nx.st == "use")) and "soon" or "missing" end
+        end
+        local c = SCOL[worst]
+        SG.ring:SetColorTexture(c[1], c[2], c[3], 1)
+        if nx and why == "missing" and not SG.pulse:IsPlaying() then SG.pulse:Play() elseif not (nx and why == "missing") and SG.pulse:IsPlaying() then SG.pulse:Stop(); SG.ring:SetAlpha(1) end
+        local skip
+        for _, x in ipairs(rows) do if x.st == "covered" and not skip then skip = nameOf(x.e) end end
+        local line, lc
+        if total == 0 then
+            line, lc = "Drop elixirs, food or poisons here", { 0.8, 0.8, 0.8 }
+        elseif nx and nx.kind == "given" then
+            -- a buff from someone: who a click asks (your own class's: you cast it)
+            local who = nx.e.castSelf and "click to cast" or ("click to ask " .. R.FirstName(nx.to))
+            if why == "missing" then line, lc = nx.g.short .. ": " .. who, GOLD
+            else line, lc = nx.g.short .. ": " .. R.TimeText(nx.left or 0) .. " left, " .. who, { 1, 0.82, 0.3 } end
+        elseif nx and nx.e.weaponItem and (C_Item.GetItemCount(nx.e.id, false, true) or 0) == 0 and R.CanMake(nx.e.id) > 0 then
+            -- out of it, but you can make it: open Poisons, then make, then coat
+            local m = R.CanMake(nx.e.id)
+            if R.PoisonsOpen() then line, lc = ("Click: make %d %s"):format(m, nameOf(nx.e)), GOLD
+            else line, lc = "Out of " .. nameOf(nx.e) .. ": click to open Poisons", { 1, 0.82, 0.3 } end
+        elseif nx and why == "missing" then
+            local n = nameOf(nx.e)
+            local fh = InCombatLockdown() and SGB.vbFight and SGB.vbFightHand
+            local hand = nx.e.weaponItem and HAND[fh or self:SigilHand(nx.e)]
+            line, lc = ((nx.e.weaponItem or nx.e.weaponSpell) and "Coat: " or "Use: ") .. n .. (hand and (" (" .. hand:lower() .. ")") or ""), GOLD
+            if fh then line = line .. (fh == 16 and " - left-click" or " - right-click") end
+        elseif nx then
+            line, lc = nameOf(nx.e) .. ": " .. R.TimeText(nx.left) .. " left", { 1, 0.82, 0.3 }
+        else
+            line, lc = "All set", { 0.55, 0.9, 0.55 }
+        end
+        if skip then line = line .. "\n|cff9fb8ffSkip: " .. skip .. "|r" end
+        if coatOff and not nx then line, lc = "Coatings: after the fight", { 0.7, 0.7, 0.75 } end
+        -- asks you got (share asks on) and, for a buffer, who lacks your buffs
+        local ask = self:AsksNow()[1]
+        if ask then line = "|cff66ddff" .. R.FirstName(ask.who) .. " needs " .. ask.g.short .. "|r\n" .. line end
+        local miss = self:MissingMine()
+        if miss and miss[1] then
+            local m = miss[1]
+            line = line .. "\n|cff66ddffNo " .. m.g.short .. ": " .. m.who[1] .. (#m.who > 1 and (" +" .. (#m.who - 1)) or "") .. "|r"
+        end
+        SG.line:SetText(line); SG.line:SetTextColor(lc[1], lc[2], lc[3])
+        SG.count:SetText(total > 0 and (ready .. " of " .. total .. " ready") or "")
+        SG.count:SetTextColor(0.62, 0.72, 0.82)   -- (the Void details grey-blue, not purple)
+        if nx then
+            SGB.icon:SetTexture(iconOf(nx.e)); SGB.icon:SetDesaturated(false)
+            SGB.tm:SetText(why == "soon" and nx.left and R.TimeText(nx.left) or "")
+            SGB.tm:SetTextColor(1, 0.82, 0.3)
+        else
+            SGB.icon:SetTexture(total > 0 and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\PaperDollInfoFrame\\UI-GearManager-ItemIntoBag")
+            SGB.tm:SetText("")
+        end
+        -- what a click does (only out of a fight: the game forbids changing it in one)
+        if not InCombatLockdown() then
+            local e = nx and nx.e
+            -- (out of a poison you can make: the click opens Poisons, then makes it; Make runs in PostClick, inside your click)
+            local makeId = e and e.weaponItem and (C_Item.GetItemCount(e.id, false, true) or 0) == 0 and R.CanMake(e.id) > 0 and e.id or nil
+            local open = makeId and R.PoisonsOpen()
+            local key = e and (EntryKey(e) .. ":" .. tostring(e.use or "") .. ":" .. (e.weaponItem and (self:SigilHand(e) or 16) or "") .. (e.castSelf and ":self" or "")
+                .. (makeId and (open and ":make" or ":open") or "")) or "none"
+            if SGB.vbKey ~= key then
+                SGB.vbKey = key
+                for _, at in ipairs({ "type", "item", "spell", "target-slot", "unit" }) do SGB:SetAttribute(at, nil) end
+                SGB.vbMake = open and makeId or nil
+                if makeId then
+                    if not open then SGB:SetAttribute("type", "spell"); SGB:SetAttribute("spell", "Poisons") end
+                elseif e and e.kind == "item" then
+                    SGB:SetAttribute("type", "item"); SGB:SetAttribute("item", "item:" .. e.id)
+                    if e.weaponItem then SGB:SetAttribute("target-slot", self:SigilHand(e) or 16) end
+                elseif e and e.kind == "buff" and e.use then
+                    SGB:SetAttribute("type", "item"); SGB:SetAttribute("item", "item:" .. e.use)
+                elseif e and e.kind == "spell" then
+                    SGB:SetAttribute("type", "spell"); SGB:SetAttribute("spell", e.id)
+                elseif e and e.kind == "given" and e.castSelf then   -- (your own class's buff: cast it)
+                    SGB:SetAttribute("type", "spell"); SGB:SetAttribute("spell", GIVEN_BY[e.id].names[1])
+                    SGB:SetAttribute("unit", "player")   -- (on you, not on a friend you target, Sol 12-24)
+                end
+                SGB.vbNext = e
+                SGB.vbNextKey = e and EntryKey(e) or nil   -- (entries are made anew: a fight matches by key, Sol 12-24)
+            end
+        end
+    end
+    -- which hand a coating goes on: the one it was last on and isn't now, else the main hand
+    -- a fight's coatings, one per hand ([16] main, [17] off): a bare hand's coating first (a poison before a stone);
+    -- a coated hand gets its poison, ready for a mid-fight runout; else your pick. Not: an item you're out of, or one
+    -- the game said "not in combat" for (VoidBarsDB.coatNoCombat, learned)
+    function R:FightCoats()
+        local plan, list = {}, {}
+        -- (only what counts here and isn't skipped this round, like the sigil's own list: a raid-only poison stays out of a
+        -- dungeon fight)
+        local place = R.Place()
+        for _, b in ipairs(allEntries()) do
+            local e = b.entry
+            if e.weaponItem and not e.temp and self:Fits(e, place) and not self:Skipped(e) then list[#list + 1] = e end
+        end
+        local noC = VoidBarsDB and VoidBarsDB.coatNoCombat or {}
+        local function usable(e) return (C_Item.GetItemCount(e.id, false, true) or 0) > 0 and not noC[e.id] end
+        local bare = self:BareHands(list)
+        local ench = self.ench or {}
+        for _, slot in ipairs({ 16, 17 }) do
+            if R.HasWeapon(slot) then
+                local best
+                for _, e in ipairs(list) do
+                    if bare[EntryKey(e)] == slot and usable(e) and (not best or (kindOf(e) == "poison" and kindOf(best) ~= "poison")) then best = e end
+                end
+                if not best then
+                    for _, e in ipairs(list) do
+                        local r = recs()[EntryKey(e)]
+                        if not best and kindOf(e) == "poison" and usable(e) and r and r.slots and r.slots[slot] and ench[slot] and ench[slot][r.slots[slot]] then best = e end
+                    end
+                end
+                if not best then
+                    local pid = prefDB()["poison:" .. slot]
+                    for _, e in ipairs(list) do if not best and e.id == pid and usable(e) then best = e end end
+                end
+                -- (both hands bare, one poison carried: the same one for this hand too; Astra 12-25)
+                if not best and self.kindOn and not self.kindOn(slot, "poison") then
+                    for _, e in ipairs(list) do if not best and kindOf(e) == "poison" and usable(e) then best = e end end
+                end
+                plan[slot] = best
+            end
+        end
+        return plan
+    end
+    function R:SigilHand(e)
+        -- (the bare hand this coating claims first, the user 12-24: two weapons, two stones; never a hand another
+        -- coating is on)
+        local bare = self.bare and self.bare[EntryKey(e)]
+        if bare then return bare end
+        local r = recs()[EntryKey(e)]
+        local ench = self.ench or {}
+        if r and r.slots then
+            -- (on both: the hand whose coating runs out first, Sol 12-24)
+            local low, lowSlot
+            for slot, id in pairs(r.slots) do
+                local left = ench[slot] and ench[slot][id]
+                if left and (not low or left < low) then low, lowSlot = left, slot end
+            end
+            if lowSlot then return lowSlot end
+        end
+        -- (a hand without this kind of coating: a stone and a poison share a weapon)
+        local k = kindOf(e)
+        if self.kindOn then
+            if not self.kindOn(16, k) then return 16 end
+            if R.HasWeapon(17) and not self.kindOn(17, k) then return 17 end
+            return 16
+        end
+        if not (ench[16] and next(ench[16])) then return 16 end
+        if not (ench[17] and next(ench[17])) and R.HasWeapon(17) then return 17 end
+        return 16
+    end
+
     function R:HookButton(b, bar)
         b:RegisterForDrag("LeftButton")
         b:SetScript("OnDragStart", function(self)
@@ -2081,8 +3975,9 @@ do
     end
 
     local rev = CreateFrame("Frame")
-    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "PLAYER_ALIVE",
-        "PLAYER_UNGHOST" }) do
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "WEAPON_ENCHANT_CHANGED", "PLAYER_ALIVE", "UI_ERROR_MESSAGE",
+        "PLAYER_UNGHOST", "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "CHAT_MSG_ADDON", "ZONE_CHANGED_NEW_AREA", "TRADE_SKILL_SHOW",
+        "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_CLOSE" }) do
         pcall(rev.RegisterEvent, rev, e)
     end
     if rev.RegisterUnitEvent then
@@ -2090,8 +3985,65 @@ do
         rev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
         rev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     end
-    rev:SetScript("OnEvent", function(_, event, _, _, spellID)
+    rev:SetScript("OnEvent", function(_, event, a1, a2, spellID, a4)
+        if event == "CHAT_MSG_ADDON" then R:OnAddonMsg(a1, a2, a4) return end
+        if event == "TRADE_SKILL_SHOW" then R.tradeOpen = true end
+        if event == "TRADE_SKILL_CLOSE" then R.tradeOpen = false end
+        if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then R:LearnRecipes() end
+        if event == "GROUP_LEFT" then R.peers, R.asks = {}, {} end
+        if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then R.missingAt = nil; R:Hello() end
+        if event == "PLAYER_REGEN_ENABLED" then
+            -- the fight is over: the fight's coatings come off the button, everything as before
+            local sb = R.SGB
+            if sb and sb.vbFight then
+                for _, at in ipairs({ "type1", "item1", "target-slot1", "item2", "target-slot2", "vb-fight" }) do sb:SetAttribute(at, nil) end
+                sb:SetAttribute("type2", "vbnoop")
+                sb.vbFight, sb.vbFightHand, sb.vbKey = nil, nil, nil
+                R.dirty = true
+            end
+        end
+        if event == "UI_ERROR_MESSAGE" then
+            -- learned: the game said no to a coating mid-fight -> that item waits for the fight's end from now on
+            local msg = a2
+            -- (only an error right at the click, and only after it happened twice: a mount or a bite tried in the same
+            -- moment could say "in combat" too; Astra 12-25)
+            if InCombatLockdown() and R.lastCoat and GetTime() - R.lastCoat.t < 0.5 and type(msg) == "string" and not IsSecret(msg)
+                and ((ERR_NOT_IN_COMBAT and msg == ERR_NOT_IN_COMBAT) or msg:lower():find("in combat", 1, true)) then
+                VoidBarsDB = VoidBarsDB or {}
+                VoidBarsDB.coatNoCombatSeen = VoidBarsDB.coatNoCombatSeen or {}
+                local id = R.lastCoat.id
+                VoidBarsDB.coatNoCombatSeen[id] = (VoidBarsDB.coatNoCombatSeen[id] or 0) + 1
+                if VoidBarsDB.coatNoCombatSeen[id] >= 2 then
+                    VoidBarsDB.coatNoCombat = VoidBarsDB.coatNoCombat or {}
+                    VoidBarsDB.coatNoCombat[id] = true
+                end
+                R.lastCoat = nil
+            end
+            return
+        end
         if event == "PLAYER_REGEN_DISABLED" then
+            -- coatings CAN go on mid-fight on Forever (the user 12-25; it was "nobody coats mid-pull" before). A coating can't
+            -- follow its hand once the fight locks the button, so: left click = main hand, right click = off hand, once
+            -- each (the secure snippet above). Nothing to arm (or only "not in combat" items): the old way, off till the end
+            local sb = R.SGB
+            if sb and not InCombatLockdown() then
+                local plan = R:FightCoats()
+                if plan[16] or plan[17] then
+                    sb.vbFight = { [16] = plan[16], [17] = plan[17], used = {} }
+                    sb:SetAttribute("vb-fight", true)
+                    if plan[16] then sb:SetAttribute("type1", "item"); sb:SetAttribute("item1", "item:" .. plan[16].id); sb:SetAttribute("target-slot1", 16) end
+                    if plan[17] then sb:SetAttribute("type2", "item"); sb:SetAttribute("item2", "item:" .. plan[17].id); sb:SetAttribute("target-slot2", 17) end
+                    -- (the armed coating itself comes off: every other button and modifier would fall back to it and could coat a
+                    -- hand twice; the two hand clicks above are the only coatings in a fight. Astra 12-25, two passes)
+                    if sb.vbNext and sb.vbNext.weaponItem then
+                        for _, at in ipairs({ "type", "item", "target-slot" }) do sb:SetAttribute(at, nil) end
+                        sb.vbKey, sb.vbNext, sb.vbNextKey = "fight", nil, nil
+                    end
+                elseif sb.vbNext and sb.vbNext.weaponItem then
+                    for _, at in ipairs({ "type", "item", "target-slot" }) do sb:SetAttribute(at, nil) end
+                    sb.vbKey, sb.vbNext, sb.vbNextKey, sb.vbCoatOff = "fight", nil, nil, true
+                end
+            end
             -- the lockdown normally starts right after this event; if it's already on, the drop waits for the fight's end
             VB:RunOutOfCombat("drag-reminder", FinishMove)
             return
@@ -2099,7 +4051,7 @@ do
             -- used from a bag or another bar: the one button here that casts this spell
             if not spellID or IsSecret(spellID) then return end
             local hit, n = nil, 0
-            for _, b in ipairs((shown())) do
+            for _, b in ipairs(allEntries()) do
                 local _, sid = ownSpell(b.entry)
                 if sid == spellID then hit, n = b.entry, n + 1 end
             end
@@ -2113,17 +4065,31 @@ do
     local n = 0
     C_Timer.NewTicker(1, function()
         local list, bar = shown()
-        if #list == 0 or not bar:IsVisible() then return end
+        -- an empty bar still watches for a used scroll or elixir (its button comes here, 12-24)
+        if #list == 0 then
+            if R.dirty then R.dirty = false; R:Refresh() end   -- (keeps the buff list fresh for the next used item, Sol 12-24)
+            R:SigilRender()
+            return
+        end
+        -- (the sigil shows the bar's list while the bar itself is hidden)
+        if not bar:IsVisible() and not R.SigilOn() then R:SigilRender() return end
         n = n + 1
         if R.dirty or R.pending or n % 10 == 0 then
             R.dirty = false
             R:Refresh()
         else
+            local onBar = {}
             for _, b in ipairs(list) do
+                onBar[EntryKey(b.entry)] = true
                 R:Update(b.entry, nil, nil)   -- time running out
                 VB:PaintReminder(b)
             end
+            for _, w in ipairs(allEntries()) do   -- (past the bar's 12: the sigil's)
+                if not onBar[EntryKey(w.entry)] then R:Update(w.entry, nil, nil) end
+            end
+            R:Chip(bar, list)
         end
+        R:SigilRender()
     end)
 end
 
@@ -2386,7 +4352,9 @@ function VB:LayoutSmartBar(bar)
     -- the get-off button moves beside the PvP bar while it fills the row above the 1-7 keys (Bars.lua)
     if bar.def.underToggle and self.PlaceVehicleExit then self:PlaceVehicleExit() end
     -- hidden in pet battles and vehicles (Bars.lua VEHICLES)
-    RegisterStateDriver(bar, "visibility", (cfg.enabled and (shown > 0 or VB.unlocked))
+    -- (the Reminder bar hides while the sigil shows its list, 12-24)
+    local sigil = bar.def.reminder and VB.Reminder and VB.Reminder.SigilOn and VB.Reminder.SigilOn()
+    RegisterStateDriver(bar, "visibility", (cfg.enabled and not sigil and (shown > 0 or VB.unlocked))
         and ("[petbattle][vehicleui][overridebar] hide; " .. VB:ShowRule(cfg)) or "hide")
 end
 
