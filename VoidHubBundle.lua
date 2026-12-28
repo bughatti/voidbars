@@ -820,7 +820,44 @@ local function BuildInfoFrame()
         VoidHubCharDB = VoidHubCharDB or {}
         if p then VoidHubCharDB.infoPos = { p, rp, math.floor(x + 0.5), math.floor(y + 0.5) } end
     end)
+    -- Ctrl + Alt + mouse wheel resizes it (12-27, the user: every piece of every addon can be scaled). Inline for the same
+    -- reason: it takes the wheel only while Ctrl and Alt are both held (the plain wheel stays the camera's / the list's);
+    -- the size is kept with its spot (VoidHubCharDB.infoScale)
+    local isc = VoidHubCharDB and tonumber(VoidHubCharDB.infoScale)
+    if isc then infoFrame:SetScale(isc) end
+    infoFrame:SetScript("OnMouseWheel", function(self, d)
+        if not (IsControlKeyDown() and IsAltKeyDown()) then return end
+        local old = self:GetScale()
+        local new = math.max(0.5, math.min(2, math.floor((old + d * 0.05) * 100 + 0.5) / 100))
+        if math.abs(new - old) < 0.001 then return end
+        local cx, cy = self:GetCenter()
+        local es = self:GetEffectiveScale()
+        self:SetScale(new)
+        if cx and cy then
+            -- the middle it was given is kept while the game's screen-edge push is all that moved it (as VoidMove)
+            local px, py = cx * es, cy * es
+            local w = self.voidMoveWant
+            if w and math.abs(w.gx - px) < 1 and math.abs(w.gy - py) < 1 then px, py = w.x, w.y end
+            local es2 = self:GetEffectiveScale()
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", px / es2, py / es2)
+            local nx, ny = self:GetCenter()
+            self.voidMoveWant = nx and { x = px, y = py, gx = nx * es2, gy = ny * es2 } or nil
+        end
+        local p, _, rp, x, y = self:GetPoint(1)
+        VoidHubCharDB = VoidHubCharDB or {}
+        if p then VoidHubCharDB.infoPos = { p, rp, math.floor(x + 0.5), math.floor(y + 0.5) } end
+        VoidHubCharDB.infoScale = new ~= 1 and new or nil
+    end)
+    infoFrame:EnableMouseWheel(false)   -- (setting the script turned it on)
+    local infoWheel = CreateFrame("Frame")
+    infoWheel:RegisterEvent("MODIFIER_STATE_CHANGED")
+    infoWheel:SetScript("OnEvent", function()
+        local both = IsControlKeyDown() and IsAltKeyDown()
+        if both ~= infoFrame:IsMouseWheelEnabled() then infoFrame:EnableMouseWheel(both and infoFrame:IsVisible() or false) end
+    end)
     infoFrame:SetScript("OnShow", function(self)
+        self:EnableMouseWheel(IsControlKeyDown() and IsAltKeyDown())   -- (Ctrl + Alt already held as it opens; Codex Sol)
         local p = VoidHubCharDB and VoidHubCharDB.infoPos
         if type(p) == "table" and type(p[1]) == "string" then
             self:ClearAllPoints()
@@ -900,7 +937,7 @@ local function BuildInfoFrame()
     -- Scrollable list of addons
     local scroll = CreateFrame("ScrollFrame", nil, infoFrame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 14, -62)
-    scroll:SetPoint("BOTTOMRIGHT", -30, 14)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 26)   -- (clear of the footer line under it: they touched, seen live 12-27)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(390, 1)
     scroll:SetScrollChild(content)

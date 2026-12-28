@@ -278,8 +278,20 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_R
     pcall(f.RegisterEvent, f, e)
 end
 local bossNow, lastKick = nil, -99
+-- the rotation key's own tries (12-26, the user picked it): its fallback steps (a second Ambush try, Backstab from the
+-- front) fail by design, so errors right after a press of the rotation key aren't "failed presses" of yours. A PreClick
+-- hook (runs before the secure click, changes nothing; the sigil hooks its button the same way).
+local seqAt, seqHooked = -99, false
+local function hookSeq()
+    local b = not seqHooked and _G.VoidSeqButton
+    if b and b.HookScript then
+        seqHooked = true
+        b:HookScript("PreClick", function() seqAt = GetTime() end)
+    end
+end
+R.HookSeq = hookSeq
 f:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
-    if e == "PLAYER_ENTERING_WORLD" then R.Enter() return end
+    if e == "PLAYER_ENTERING_WORLD" then hookSeq(); R.Enter() return end
     local r = db().runNow
     if e == "CHAT_MSG_SYSTEM" then
         local name = r and type(a1) == "string" and not IsSecret(a1) and resetOf(a1)
@@ -314,7 +326,7 @@ f:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
         run.bosses[#run.bosses + 1] = entry
         if fight then fight.boss = entry end
     elseif e == "UI_ERROR_MESSAGE" then
-        if fight and type(a2) == "string" and not IsSecret(a2) then
+        if fight and type(a2) == "string" and not IsSecret(a2) and GetTime() - seqAt > 0.25 then
             local label = errLabel(a2)
             if label then r.errors[label] = (r.errors[label] or 0) + 1 end
         end

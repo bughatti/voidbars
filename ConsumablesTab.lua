@@ -229,7 +229,7 @@ local function lookPage(p)
             VB:RebuildSmartBars(); refresh()
         end)
     look:SetPoint("TOPLEFT", 0, -52)
-    local size = K.Slider(p, 300, "Sigil size", 1, 2.5, 0.05, function(v) return ("%.2f"):format(v) end,
+    local size = K.Slider(p, 300, "Sigil size", 0.6, 2.5, 0.05, function(v) return ("%.2f"):format(v) end,
         function() return tonumber(VoidBarsCharDB.sigilScale) or 1.7 end,
         function(v) VoidBarsCharDB.sigilScale = v; refresh() end)
     size:SetPoint("TOPLEFT", 0, -86)

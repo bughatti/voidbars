@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1] — 2026-12-28
+
+- **Resize any Void box: hold Ctrl + Alt and roll the mouse wheel over it.** It grows or shrinks around its middle, keeps its size and its spot after a reload, and comes back to the same place when you shrink it again next to the edge of the screen. The plain mouse wheel stays the camera's.
+- Thin borders and rounded edges no longer get cut off or vanish at some screen sizes (the sigil, the Consumables page).
+- Run report: the rotation key's own failed tries are no longer counted as your failed presses.
+- **The VoidHub window and its add-on list resize the same way.**
+
 ## [2.1.0] — 2026-12-26
 - **The Void addons panel (minimap button) is tidier:** VoidMap is one entry, Map & quests, with World map, Quest guide and GPS listed under it, the way VoidBars' parts are.
 - Sigil in the Void look: deep navy with an icy-blue rim and a soft inner glow (not the purple haze); "all good" rings icy blue, "covered by someone" a quiet grey-blue; the "click me" ring and the rings of what still needs doing are gold and still pulse; counts sit on their circle.

@@ -3740,7 +3740,10 @@ do
             -- drag to move, kept (set up here: your saved settings exist by now, they didn't at file load)
             if not SG.vbMoveSet and VB.Move and VoidBarsCharDB then
                 SG.vbMoveSet = true
-                VB.Move(SG, { db = function() return VoidBarsCharDB end, key = "sigil" })
+                -- Ctrl + Alt + wheel over it sizes it: the same "Sigil size" the Look slider sets (one size, the user 12-27)
+                VB.Move(SG, { db = function() return VoidBarsCharDB end, key = "sigil", scale = {
+                    get = function() return tonumber(VoidBarsCharDB.sigilScale) or 1.7 end,
+                    set = function(s) VoidBarsCharDB.sigilScale = s end, min = 0.6, max = 2.5 } })
                 -- (grab it anywhere: the middle and the small icons too; a click still uses the item, the user 12-24)
                 if VB.MoveHandle then
                     VB.MoveHandle(SG, SGB)
