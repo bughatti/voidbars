@@ -5,6 +5,10 @@
 - **A clear switch for the consumables sigil:** "Show the consumables sigil" (Esc > Options > AddOns > VoidBars, was "Show the Reminder bar") and the same checkbox on the Consumables tab, under Look. Untick it to hide the sigil; your action bars stay.
 - **Fixed: with Action bars turned off (Home), the consumables sigil still showed up on screen.** Now Action bars off means no sigil, no consumable bars and nothing of theirs running; the Consumables tab hides with them, like the Bars tab. (Thanks to the player who reported it on GitHub.)
 - **Ground spells land at your mouse (new option, off by default):** Blizzard, Flamestrike, Rain of Fire, Hurricane, Efflorescence, Volley, Flare, Healing Rain and Power Word: Barrier drop right where your mouse is in one press, with no green circle and no second click. Their buttons become small macros named @Blizzard and so on; new ranks are used at once. Turn it off and the plain spells go back on your buttons. Esc > Options > AddOns > VoidBars: "Ground spells land at your mouse".
+- **Buff food joins the sigil by itself:** with buff food in your bags, a Well Fed entry shows up (click eats it), like scrolls, stones and poisons already did.
+- Thinner tooltips: our lines on the game's tooltips sit one under the other and wrap, instead of stretching the tooltip wide.
+- Rounded boxes and buttons no longer lose an edge (missing button tops) at some screen sizes.
+- Nameplates: "Friendly players: names only" shows the game's own hidden setting.
 
 ## [2.1.1] — 2026-12-28
 
