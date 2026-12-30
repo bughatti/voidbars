@@ -215,7 +215,7 @@ local function CreateTopRow(parent, idx)
         if link and IsShiftKeyDown() and ChatEdit_GetActiveWindow() then
             ChatEdit_InsertLink(link)
         elseif link then
-            DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidBars]|r " .. link)
+            DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidBars]|r " .. link)
         end
     end)
     row._iconBtn = iconBtn
@@ -294,7 +294,7 @@ local function AcquireUpgradeRow(parent)
         if self._link and IsShiftKeyDown() and ChatEdit_GetActiveWindow() then
             ChatEdit_InsertLink(self._link)
         elseif self._link then
-            DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidBars]|r " .. self._link)
+            DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidBars]|r " .. self._link)
         end
     end)
     row._iconBtn = iconBtn
@@ -639,7 +639,7 @@ local function BuildTopTab(parent)
     parent._loadoutLbl = parent:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(parent._loadoutLbl, 11, "OUTLINE")
     parent._loadoutLbl:SetPoint("TOPLEFT", 4, -4)
-    parent._loadoutLbl:SetText("|cff00c7ffShowing:|r")
+    parent._loadoutLbl:SetText("|cff8fd6ffShowing:|r")
 
     parent._loadoutText = parent:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(parent._loadoutText, 11, "")
@@ -961,7 +961,7 @@ local function AcquireVaultItem(parent)
             GameTooltip:SetHyperlink(self._link)
             if self._vaultIlvl then
                 GameTooltip:AddLine(" ", 1, 1, 1)
-                GameTooltip:AddLine("|cff00c7ffVault drop ilvl:|r " ..
+                GameTooltip:AddLine("|cff8fd6ffVault drop ilvl:|r " ..
                     (self._vaultTrackColor or "") ..
                     self._vaultIlvl .. " " .. (self._vaultTrackName or "") .. "|r",
                     1, 1, 1)
@@ -1452,7 +1452,7 @@ local function BuildPrepTab(parent)
     parent._title = parent:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(parent._title, 11, "OUTLINE")
     parent._title:SetPoint("TOPLEFT", 4, -6)
-    parent._title:SetTextColor(0, 0.78, 1)
+    parent._title:SetTextColor(0.56, 0.84, 1)
 
     -- Global Best / Budget switch (top right)
     local function ModeButton(label, mode)
@@ -1503,8 +1503,8 @@ local function RefreshPrepTab()
     local Prep = VoidGear.Prep
     local mode = Prep:GetMode()
     -- the active mode in bright accent, the other dimmed (hover would reset a backdrop color)
-    content._best._text:SetText(mode == "best" and "|cff00c7ffBest|r" or "|cff777777Best|r")
-    content._budget._text:SetText(mode == "budget" and "|cff00c7ffBudget|r" or "|cff777777Budget|r")
+    content._best._text:SetText(mode == "best" and "|cff8fd6ffBest|r" or "|cff777777Best|r")
+    content._budget._text:SetText(mode == "budget" and "|cff8fd6ffBudget|r" or "|cff777777Budget|r")
     for _, r in ipairs(prepRows) do r:Hide(); r.mode:Hide() end
     for _, l in ipairs(prepShop) do l:Hide() end
     for _, h in ipairs(prepHeads) do h:Hide() end
@@ -1558,7 +1558,7 @@ local function RefreshPrepTab()
         if not fs then
             fs = sc:CreateFontString(nil, "OVERLAY")
             VoidUI:SetFont(fs, 11, "OUTLINE")
-            fs:SetTextColor(0, 0.78, 1)
+            fs:SetTextColor(0.56, 0.84, 1)
             fs:SetJustifyH("LEFT")
             prepHeads[nHead] = fs
         end

@@ -137,6 +137,7 @@ function VB:BuildOptions()
     Check("showMacroNames", "Show macro names")
     Check("showEmpty",      "Show empty slots", "Empty slots always show while you drag a spell.")
     Check("barOutline",     "Outline bars", "A faint line around each bar, so you can see where to drop spells and items.")
+    Check("groundAtCursor", "Ground spells land at your mouse", "Blizzard, Flamestrike, Rain of Fire, Hurricane, Volley, Healing Rain and the other spells you aim with a green circle: one press drops them right where your mouse is, no circle and no second click. Your buttons for them become small macros named @Blizzard and so on; turn this off to get the plain spells back.")
     Check("hideBlizzard",   "Hide Blizzard's action bars", "Takes effect after a /reload.")
     Check("poisonAlarm",    "Warn when a weapon has no poison", "Rogues: a raid-warning line and sound when a weapon has no poison or stone: when you enter a dungeon or raid, right after a fight ends (then every 2 minutes while one is missing), and when one is down to its last charges or minute. A sharpening stone alone does not count.")
 
@@ -174,8 +175,8 @@ function VB:BuildOptions()
     BarCheck("consumables", "fade", "Fade the Consumables bar out of combat", nil, false)
     BarSlider("consumables", "size", "Consumables button size", 36, 20, 64, 1)
     BarSlider("consumables", "cols", "Consumables buttons per row", 12, 1, 12, 1)
-    BarCheck("reminder", "enabled", "Show the Reminder bar",
-        "What you need to keep up: drop your own flasks, elixirs, food, poisons, stones or buff spells on it. Each shows how long it still lasts and glows softly when it's about to run out. Click to use it again; a poison or stone goes on your main hand, right-click for the off hand. Drag its + square to move it.", true)
+    BarCheck("reminder", "enabled", "Show the consumables sigil",
+        "The round sigil (or the Reminder bar, if you show it as a bar). Untick to hide it; your action bars stay. What you need to keep up: drop your own flasks, elixirs, food, poisons, stones or buff spells on it. Each shows how long it still lasts and glows softly when it's about to run out. Click to use it again; a poison or stone goes on your main hand, right-click for the off hand. Drag its + square to move it.", true)
     BarSlider("reminder", "glowMin", "Reminder: glow when this many minutes are left", 5, 1, 30, 1)
     BarSlider("reminder", "size", "Reminder button size", 36, 20, 64, 1)
     BarSlider("reminder", "cols", "Reminder buttons per row", 12, 1, 12, 1)

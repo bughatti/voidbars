@@ -83,7 +83,7 @@ function R.Enter()
         if r and not r.leftAt then
             r.leftAt = time()
             if r.fights > 0 and not R.quiet then
-                print("|cff00c7ffVoidBars|r: your " .. r.inst .. " report is in the VoidBars window, Runs tab.")
+                print("|cff8fd6ffVoidBars|r: your " .. r.inst .. " report is in the VoidBars window, Runs tab.")
             end
         end
         return

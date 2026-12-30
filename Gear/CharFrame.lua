@@ -24,7 +24,7 @@ local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local function Tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("|cff00c7ffGear Plan|r")
+    GameTooltip:SetText("|cff8fd6ffGear Plan|r")
     GameTooltip:AddLine("Open the gear planner: upgrades from raid, M+ and the vault, and where your crests should go.", 1, 1, 1, true)
     local _, l = VoidGear:GetActiveLoadout()
     if l then

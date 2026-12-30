@@ -17,7 +17,7 @@ local function eachBar(host)
         BP.bar = bar
         if not bar then return end
         local def, cfg = bar.def, VB:BarConfig(bar.def.key)
-        BP.title:SetText("|cff00c7ff" .. (def.label or def.key) .. "|r")
+        BP.title:SetText("|cff8fd6ff" .. (def.label or def.key) .. "|r")
         BP.enabled:SetChecked(cfg.enabled and true or false)
         BP.fade:SetChecked(cfg.fade and true or false)
         local smart = def.kind == "smart"
@@ -49,7 +49,7 @@ local function eachBar(host)
 
     local left = CreateFrame("Frame", nil, BP)
     left:SetPoint("TOPLEFT", 8, -8); left:SetPoint("BOTTOMLEFT", 8, 8); left:SetWidth(170)
-    K.Box(left, { 0.04, 0.04, 0.06, 1 }, K.EDGE)
+    K.Box(left, K.PANEL, K.EDGE)
     BP.list = K.List(left, 20, function(b)
         b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
         b:GetHighlightTexture():SetVertexColor(K.A[1], K.A[2], K.A[3], 0.12)
@@ -57,7 +57,7 @@ local function eachBar(host)
         b:SetScript("OnClick", function(s) BP.bar = s.item; render() end)
     end, function(b, bar)
         local on = VB:BarConfig(bar.def.key).enabled
-        b.text:SetText((BP.bar == bar and "|cff00c7ff" or (on and "|cffffffff" or "|cff8c8c9e")) .. (bar.def.label or bar.def.key) .. "|r")
+        b.text:SetText((BP.bar == bar and "|cff8fd6ff" or (on and "|cffffffff" or "|cff8c8c9e")) .. (bar.def.label or bar.def.key) .. "|r")
     end)
     BP.list:SetPoint("TOPLEFT", 6, -6); BP.list:SetPoint("BOTTOMRIGHT", -4, 6)
 

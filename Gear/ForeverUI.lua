@@ -24,7 +24,7 @@ local VG = VoidGear
 local F = {}
 VG.ForeverUI = F
 
-local A = { 0, 0.78, 1 }
+local A = { 0.56, 0.84, 1 }
 local FONT = "Fonts\\FRIZQT__.TTF"
 local GetItemInfo = C_Item.GetItemInfo
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
@@ -540,7 +540,7 @@ local function Rows(n)
             if not self.link then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(self.link)
-            if self.hint then GameTooltip:AddLine(self.hint, 0, 0.78, 1, true) end
+            if self.hint then GameTooltip:AddLine(self.hint, 0.56, 0.84, 1, true) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -455,7 +455,7 @@ f:SetScript("OnEvent", function(self)
     -- The frames are secure unit buttons: their setup is blocked under combat lockdown, and
     -- a /reload mid-fight loads us under it (2026-11-07). Then they're built when it ends.
     if InCombatLockdown() then
-        print("|cff00c7ffVoidBars|r: in combat: your party frames switch on when combat ends.")
+        print("|cff8fd6ffVoidBars|r: in combat: your party frames switch on when combat ends.")
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         self:SetScript("OnEvent", function(me)
             me:UnregisterEvent("PLAYER_REGEN_ENABLED")

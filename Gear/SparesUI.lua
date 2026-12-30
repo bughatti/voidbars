@@ -12,7 +12,7 @@ local SUI = {}
 VoidGear.SparesUI = SUI
 
 local ROW = 18
-local GOLD, DIM, GREEN, RED, CYAN = "|cffffd200", "|cff9a9aa6", "|cff55ff55", "|cffff6060", "|cff00c7ff"
+local GOLD, DIM, GREEN, RED, CYAN = "|cffffd200", "|cff9a9aa6", "|cff55ff55", "|cffff6060", "|cff8fd6ff"
 local SECTIONS = {
     { key = "de",     title = "Disenchant",  color = CYAN },
     { key = "sell",   title = "Sell",        color = GOLD },
@@ -212,7 +212,7 @@ function SUI:BuildButtons(parent)
     deBtn:HookScript("OnEnter", function(self)
         local _, _, link = nextTarget()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Disenchant next", 0, 0.78, 1)
+        GameTooltip:AddLine("Disenchant next", 0.56, 0.84, 1)
         if link then GameTooltip:AddLine("Next: " .. link, 1, 1, 1) end
         GameTooltip:AddLine("One click per item; the list updates as you go.", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
@@ -341,7 +341,7 @@ local function row(child, rows, i)
         r:SetHeight(ROW)
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
-        hl:SetColorTexture(0, 0.78, 1, 0.12)
+        hl:SetColorTexture(0.56, 0.84, 1, 0.12)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(ROW - 2, ROW - 2)
         r.icon:SetPoint("LEFT", 14, 0)

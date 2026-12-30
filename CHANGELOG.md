@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] — 2026-12-30
+
+- **A clear switch for the consumables sigil:** "Show the consumables sigil" (Esc > Options > AddOns > VoidBars, was "Show the Reminder bar") and the same checkbox on the Consumables tab, under Look. Untick it to hide the sigil; your action bars stay.
+- **Fixed: with Action bars turned off (Home), the consumables sigil still showed up on screen.** Now Action bars off means no sigil, no consumable bars and nothing of theirs running; the Consumables tab hides with them, like the Bars tab. (Thanks to the player who reported it on GitHub.)
+- **Ground spells land at your mouse (new option, off by default):** Blizzard, Flamestrike, Rain of Fire, Hurricane, Efflorescence, Volley, Flare, Healing Rain and Power Word: Barrier drop right where your mouse is in one press, with no green circle and no second click. Their buttons become small macros named @Blizzard and so on; new ranks are used at once. Turn it off and the plain spells go back on your buttons. Esc > Options > AddOns > VoidBars: "Ground spells land at your mouse".
+
 ## [2.1.1] — 2026-12-28
 
 - **Resize any Void box: hold Ctrl + Alt and roll the mouse wheel over it.** It grows or shrinks around its middle, keeps its size and its spot after a reload, and comes back to the same place when you shrink it again next to the edge of the screen. The plain mouse wheel stays the camera's.

@@ -176,7 +176,7 @@ function VP:SaveProfile(name)
         if VoidBarsPlatesDB[key] ~= nil then p[key] = VoidBarsPlatesDB[key] end
     end
     self:Profiles()[name] = p
-    print(("|cff00c7ffVoidBars|r nameplates: saved profile \"%s\"."):format(name))
+    print(("|cff8fd6ffVoidBars|r nameplates: saved profile \"%s\"."):format(name))
 end
 
 function VP:LoadProfile(name)
@@ -184,7 +184,7 @@ function VP:LoadProfile(name)
     if not p then return end
     for key in pairs(self.DEFAULTS) do VoidBarsPlatesDB[key] = p[key] end
     if self.RefreshAll then self:RefreshAll(true) end
-    print(("|cff00c7ffVoidBars|r nameplates: loaded profile \"%s\". Reopen the options to see its values."):format(name))
+    print(("|cff8fd6ffVoidBars|r nameplates: loaded profile \"%s\". Reopen the options to see its values."):format(name))
 end
 
 function VP:DeleteProfile(name)
@@ -194,7 +194,7 @@ end
 function VP:ResetDefaults()
     for key in pairs(self.DEFAULTS) do VoidBarsPlatesDB[key] = nil end
     if self.RefreshAll then self:RefreshAll(true) end
-    print("|cff00c7ffVoidBars|r nameplates: every setting is back to its default. Saved profiles are kept.")
+    print("|cff8fd6ffVoidBars|r nameplates: every setting is back to its default. Saved profiles are kept.")
 end
 
 StaticPopupDialogs.VOIDPLATES_SAVEAS = {
@@ -234,7 +234,7 @@ function VP:GetStacking()
 end
 
 function VP:SetStacking(on)
-    if InCombatLockdown() then print("|cff00c7ffVoidBars|r nameplates: change this out of combat.") return end
+    if InCombatLockdown() then print("|cff8fd6ffVoidBars|r nameplates: change this out of combat.") return end
     local idx = Enum.NamePlateStackType and Enum.NamePlateStackType.Enemy
     if idx and C_CVar and C_CVar.SetCVarBitfield then pcall(C_CVar.SetCVarBitfield, STACK_CVAR, idx, on and true or false) end
 end
@@ -244,7 +244,7 @@ function VP:GetClickSize()
 end
 
 function VP:SetClickSize(v)
-    if InCombatLockdown() then print("|cff00c7ffVoidBars|r nameplates: change this out of combat.") return end
+    if InCombatLockdown() then print("|cff8fd6ffVoidBars|r nameplates: change this out of combat.") return end
     if C_CVar then pcall(C_CVar.SetCVar, SIZE_CVAR, tostring(math.floor(v + 0.5))) end
 end
 
@@ -302,6 +302,23 @@ local function BuildOptions()
     Check("friendlyLower", "Friendly NPCs: plate lower", "Quest givers, vendors and guards get their plate a little lower, so the quest ! and ? above their heads stay clear. Off: the plate sits where Blizzard puts it.")
     Check("smallMinions","Small plates for minions and minor mobs", "Pets, totems, guardians and minor mobs get a smaller plate with only their name on target and CC shown. Casts still show.")
     Check("classColorsFriendly", "Class colors on friendly players", "Your party and other friendly players in their class color instead of plain green. (Inside dungeons and raids the game keeps friendly plates for itself: there it's Blizzard's own class color setting.)")
+    -- friendly players as names only: the GAME's own setting (account-wide), which no menu on this client shows. The user
+    -- 12-28: Vede's account had it on, the laptop's off, every visible setting the same, so one PC showed a full plate over
+    -- the other character and the other only a name. Shown here as it really is; changed only by a click, never in combat.
+    do
+        local CV = "nameplateShowOnlyNameForFriendlyPlayerUnits"
+        local function get() return C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(CV) end
+        if get() ~= nil then
+            local s = Settings.RegisterProxySetting(category, "VOIDPLATES_FRIENDLYNAMESONLY", Settings.VarType.Boolean,
+                "Friendly players: names only", false,
+                function() return get() == "1" end,
+                function(v)
+                    if InCombatLockdown() then VB:Print("can't change nameplate settings in combat.") return end
+                    pcall(C_CVar.SetCVar, CV, v and "1" or "0")
+                end)
+            Settings.CreateCheckbox(category, s, "The game's own setting (it's for your whole account, and the game's menus don't show it here). On: your party and other friendly players show only their name, no plate. Off: a full plate with health and casts.")
+        end
+    end
     Check("levelBold", "Bigger, bolder level", "The level as big as the name, with a thick outline and a shadow, so it reads on any background.")
     Check("levelWhite", "Level in white", "White instead of the difficulty color (grey, green, yellow, orange, red), easier to see on some ground.")
     Check("comboPoints", "Combo points on your target", "Your combo points as round pips under your target's plate (rogues, and druids in cat form). They show only while you have some.")

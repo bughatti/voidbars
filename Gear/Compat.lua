@@ -96,10 +96,10 @@ if not VoidUI.CreateBackdrop then
 end
 
 function VoidGear:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidBars]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidBars]|r " .. tostring(msg))
 end
 function VoidGear:Warn(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ff[VoidBars]|r |cffff5050" .. tostring(msg) .. "|r")
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidBars]|r |cffff5050" .. tostring(msg) .. "|r")
 end
 
 ----------------------------------------------------------------------

@@ -46,6 +46,7 @@ VB.DEFAULTS = {
     fadeAlpha      = 0,      -- alpha of a faded bar (0 = invisible until mouseover)
     mountGear      = true,   -- put riding gear on when you mount, your own pieces back when you get down (MountGear.lua)
     poisonAlarm    = true,   -- rogues: warn when a weapon has no poison (PoisonAlarm.lua)
+    groundAtCursor = false,  -- ground spells (Blizzard, Rain of Fire...) land at the mouse, no green circle (GroundCursor.lua)
 }
 
 -- The look above is per character too (CharSettings.lua), like the layout in
@@ -57,7 +58,7 @@ do
 end
 
 VB.COLOR = {
-    accent     = CreateColor(0.00, 0.78, 1.00),  -- Void cyan
+    accent     = CreateColor(0.56, 0.84, 1),  -- the Void icy blue
     border     = CreateColor(0.00, 0.00, 0.00),
     empty      = CreateColor(0.08, 0.08, 0.10),
     outOfRange = CreateColor(0.95, 0.28, 0.28),
@@ -84,6 +85,7 @@ end
 function VB:Set(key, value)
     VoidBarsDB[key] = value
     if self.RefreshAllButtons then self:RefreshAllButtons() end
+    if key == "groundAtCursor" and self.ApplyGroundCursor then self:ApplyGroundCursor() end
     if key == "barOutline" and self.Outline then
         for _, bar in ipairs(self.bars or {}) do self:Outline(bar) end
     end
@@ -123,7 +125,7 @@ function VB:ShowRule(cfg)
 end
 
 function VB:Print(msg)
-    print("|cff00c7ffVoidBars|r: " .. msg)
+    print("|cff8fd6ffVoidBars|r: " .. msg)
 end
 
 -- Work that touches protected frames (positions, visibility, bindings) can't

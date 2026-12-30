@@ -395,14 +395,14 @@ end
 
 function VS.StartRotationTest()
 	if InCombatLockdown() then
-		print("|cff00c7ffVoidBars|r leave combat first, then start the test.")
+		print("|cff8fd6ffVoidBars|r leave combat first, then start the test.")
 		return
 	end
 	-- the top players' rates are keyed by English spell names (as are the rotations'
 	-- macros): another client language would compare nothing and show zeros
 	local loc = GetLocale and GetLocale()
 	if loc and loc ~= "enUS" and loc ~= "enGB" then
-		print("|cff00c7ffVoidBars|r the rotation test needs an English game client for now.")
+		print("|cff8fd6ffVoidBars|r the rotation test needs an English game client for now.")
 		return
 	end
 	Reset()

@@ -632,12 +632,12 @@ local function MakeSquare(parent, slot)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(("%sScore %s|r%s"):format(GOLD, Num(r.score or 0), Diff(r.diff or 0)) .. GREY .. " vs what you wear|r")
             GameTooltip:AddLine(st, 1, 1, 1, true)
-            GameTooltip:AddLine(r.hint, 0, 0.78, 1, true)
-            if r.qid then GameTooltip:AddLine("Ctrl-click: the way to its quest giver.", 0, 0.78, 1, true) end
+            GameTooltip:AddLine(r.hint, 0.56, 0.84, 1, true)
+            if r.qid then GameTooltip:AddLine("Ctrl-click: the way to its quest giver.", 0.56, 0.84, 1, true) end
         else
             GameTooltip:SetText(name, 1, 1, 1)
             GameTooltip:AddLine(r.twoHand and "Your plan has a two-hander in the main hand." or "Empty in this plan.", 0.6, 0.6, 0.65, true)
-            GameTooltip:AddLine(r.hint, 0, 0.78, 1, true)
+            GameTooltip:AddLine(r.hint, 0.56, 0.84, 1, true)
         end
         GameTooltip:Show()
     end)

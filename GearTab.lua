@@ -19,7 +19,7 @@ local function build(host)
     local P = CreateFrame("Frame", nil, host)
     P:SetAllPoints()
     local VG = _G.VoidGear
-    local hd = K.Text(P, "GameFontNormal", "|cff00c7ffGear|r"); hd:SetPoint("TOPLEFT", 16, -14)
+    local hd = K.Text(P, "GameFontNormal", "|cff8fd6ffGear|r"); hd:SetPoint("TOPLEFT", 16, -14)
     local sub = K.Text(P, "GameFontDisableSmall", "Each opens the gear panel on that page. /vgear opens it too.")
     sub:SetPoint("TOPLEFT", 16, -32)
     -- the gear panel gets a "< VoidBars" button back to this tab (VB:HandOff, MainWindow.lua)
@@ -55,6 +55,6 @@ said:RegisterEvent("PLAYER_LOGIN")
 said:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     if VB.gearHandedOver then
-        print("|cff00c7ffVoidBars|r: your VoidGear settings and plans are in VoidBars now (/vbars, Gear). Keep VoidGear installed until every character that used it has logged in once.")
+        print("|cff8fd6ffVoidBars|r: your VoidGear settings and plans are in VoidBars now (/vbars, Gear). Keep VoidGear installed until every character that used it has logged in once.")
     end
 end)

@@ -1055,7 +1055,8 @@ end
 local gearEv = CreateFrame("Frame")
 gearEv:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 gearEv:RegisterEvent("PLAYER_ENTERING_WORLD")
-gearEv:SetScript("OnEvent", function(_, event, slot)
+gearEv:SetScript("OnEvent", function(self, event, slot)
+    if VB.partRunning and VB.partRunning.bars == false then self:UnregisterAllEvents() return end   -- (voidbars#1)
     if not VoidBarsCharDB then return end
     if event == "PLAYER_EQUIPMENT_CHANGED" and slot then
         RememberPvPSwap(slot)
@@ -1197,7 +1198,8 @@ end
 local houseEv = CreateFrame("Frame")
 houseEv:RegisterEvent("PLAYER_HOUSE_LIST_UPDATED")
 houseEv:RegisterEvent("PLAYER_ENTERING_WORLD")
-houseEv:SetScript("OnEvent", function(_, event, houses)
+houseEv:SetScript("OnEvent", function(self, event, houses)
+    if VB.partRunning and VB.partRunning.bars == false then self:UnregisterAllEvents() return end   -- (voidbars#1)
     if event == "PLAYER_ENTERING_WORLD" then
         if C_Housing and C_Housing.GetPlayerOwnedHouses then pcall(C_Housing.GetPlayerOwnedHouses) end
         return
@@ -2774,6 +2776,25 @@ do
                 add(entry, true)
             end
         end
+        -- buff food you carry: Well Fed comes by itself, like scrolls and stones (the user, 2026-12-28, on his mage:
+        -- "the food I have in my bags is not showing up ... in the buff stuff at all", water and food that give Well
+        -- Fed; only a Well Fed he added himself from the + menu ever showed). Not when your list already has a food or
+        -- Well Fed; the menu's "take off" hides it like any bag pick.
+        local hasFood = false
+        for _, e in ipairs(CuratedList("reminder")) do
+            if (e.kind == "buff" and e.id == WELL_FED) or (e.kind == "item" and IsFood(e.id)) then hasFood = true end
+        end
+        if not hasFood then
+            local foods, wait = self:CollectConsumables()
+            local use
+            for _, c in ipairs(foods) do if c.job == "food" and not c.missing then use = c.id end end
+            if use then
+                add({ kind = "buff", id = WELL_FED, icon = WELL_FED_ICON, use = use, auto = true }, false)
+            elseif wait and R.foodTries < 5 then
+                pending = true
+                R.foodTries = R.foodTries + 1
+            end
+        end
         -- used from your bags, not on the bar: until its buff ends (R.temp)
         -- poisons and stones you carry (auto, best rank of each)
         local have = {}
@@ -3719,6 +3740,7 @@ do
         -- shown by a state driver (it holds a secure button): on with the sigil look and the Reminder bar switched on,
         -- hidden in pet battles and vehicles like the bar was (Sol 12-24)
         local want = self.SigilOn() and VB:BarConfig("reminder").enabled ~= false
+            and not (VB.partRunning and VB.partRunning.bars == false)   -- (voidbars#1)
         if not InCombatLockdown() and SG.vbWant ~= want then
             SG.vbWant = want
             RegisterStateDriver(SG, "visibility", want and "[petbattle][vehicleui][overridebar] hide; show" or "hide")
@@ -3988,7 +4010,8 @@ do
         rev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
         rev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     end
-    rev:SetScript("OnEvent", function(_, event, a1, a2, spellID, a4)
+    rev:SetScript("OnEvent", function(self, event, a1, a2, spellID, a4)
+        if VB.partRunning and VB.partRunning.bars == false then self:UnregisterAllEvents() return end   -- (voidbars#1)
         if event == "CHAT_MSG_ADDON" then R:OnAddonMsg(a1, a2, a4) return end
         if event == "TRADE_SKILL_SHOW" then R.tradeOpen = true end
         if event == "TRADE_SKILL_CLOSE" then R.tradeOpen = false end
@@ -4066,7 +4089,14 @@ do
     end)
     -- once a second: count down; buffs are read again only when something changed (and every 10 s, to be safe)
     local n = 0
-    C_Timer.NewTicker(1, function()
+    local tick
+    tick = C_Timer.NewTicker(1, function()
+        -- the Action bars part off: no sigil, no reminder, nothing ticking (GitHub voidbars#1, 12-29: a player running only
+        -- the rotation key got the sigil on screen; this file builds it at load, before the parts are known)
+        if VB.partRunning and VB.partRunning.bars == false then
+            if tick then tick:Cancel() end
+            return
+        end
         local list, bar = shown()
         -- an empty bar still watches for a used scroll or elixir (its button comes here, 12-24)
         if #list == 0 then

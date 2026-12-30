@@ -57,7 +57,7 @@ local function CreateMinimapButton()
 
 	btn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText("|cff00c7ffVoidBars|r", 1, 1, 1)
+		GameTooltip:SetText("|cff8fd6ffVoidBars|r", 1, 1, 1)
 		GameTooltip:AddLine("Left-click: options", 0.85, 0.85, 0.85)
 		GameTooltip:AddLine("Right-click: show/hide ST-AoE switch", 0.85, 0.85, 0.85)
 		GameTooltip:AddLine("Drag: reposition around minimap", 0.7, 0.7, 0.7)

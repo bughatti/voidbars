@@ -13,10 +13,10 @@ local K = VB.Kit
 -- cyan bubbles with white text, gold labels go white, the title cyan, check ticks cyan. Each object is done once;
 -- a pass runs when the tab shows and the frame after a rotation change (new rows / tiles).
 ----------------------------------------------------------------------
-local CY = { 0, 0.78, 1, 1 }
-local BUBBLE = { 0.00, 0.40, 0.53, 1 }
-local BUBBLE_HI = { 0.00, 0.53, 0.70, 1 }
-local OFF = { 0.10, 0.11, 0.14, 1 }
+local CY = { 0.56, 0.84, 1, 1 }
+local BUBBLE = K.SEL                                  -- (the kit's Void colours, 12-28)
+local BUBBLE_HI = { 0.16, 0.30, 0.44, 1 }
+local OFF = K.ROW
 
 local function paint(b)
     if not b._box then return end
@@ -129,6 +129,6 @@ said:RegisterEvent("PLAYER_LOGIN")
 said:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     if VB.seqHandedOver then
-        print("|cff00c7ffVoidBars|r: your VoidSequencer rotation settings are in VoidBars now (/vbars, Rotation key). Keep VoidSequencer installed until every character that used it has logged in once: each hands its own settings over.")
+        print("|cff8fd6ffVoidBars|r: your VoidSequencer rotation settings are in VoidBars now (/vbars, Rotation key). Keep VoidSequencer installed until every character that used it has logged in once: each hands its own settings over.")
     end
 end)

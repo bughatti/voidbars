@@ -55,7 +55,7 @@ local function Update()
     local cur, zone
     if c then cur, zone = c:Here() end
     local forever = h and h.Forever and h.Forever()
-    P.zoneTitle:SetText("|cff00c7ff" .. (h and h.ZoneName(zone) or "?") .. "|r")
+    P.zoneTitle:SetText("|cff8fd6ff" .. (h and h.ZoneName(zone) or "?") .. "|r")
     -- you
     if not forever then
         P.mine:SetText("Layers are a WoW Forever thing.")

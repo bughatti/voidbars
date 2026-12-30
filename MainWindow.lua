@@ -43,7 +43,7 @@ local function select(key)
     -- what the setup on keeps from this tab (ModeSwap.lua; the plan: "saved in setup ..." on every part tab)
     local setup = VoidBarsCharDB.modeCur and VB.ModeSwap and VB.ModeSwap.Label and VB.ModeSwap.Label(VoidBarsCharDB.modeCur)
     local note = setup and def.setupNote and ("   |cff6e7480" .. def.setupNote:format(setup) .. "|r") or ""
-    F.title:SetText("|cff00c7ffVoidBars|r  " .. K.GREY .. def.label .. "|r" .. note)
+    F.title:SetText("|cff8fd6ffVoidBars|r  " .. K.GREY .. def.label .. "|r" .. note)
     for _, b in ipairs(buttons) do b:SetOn(b.key == current) end
 end
 

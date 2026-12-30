@@ -77,7 +77,7 @@ SlashCmdList["VOIDGEAR"] = function(msg)
         VoidGear:Print(string.format("Cache: %d raid, %d M+, %d world boss items, scanned %s",
             #(cache.raid or {}), #(cache.mplus or {}), #(cache.worldBoss or {}),
             cache.scannedAt and date("%Y-%m-%d %H:%M", cache.scannedAt) or "?"))
-        DEFAULT_CHAT_FRAME:AddMessage("|cff00c7ffInstances in cache:|r")
+        DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ffInstances in cache:|r")
         local sorted = {}
         for id, info in pairs(cache.instances or {}) do
             table.insert(sorted, { id = id, name = info.name, type = info.type, count = info.count })

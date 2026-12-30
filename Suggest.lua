@@ -461,7 +461,12 @@ end
 -- Canonical spell id in a slot (nil for empty / non-spell).
 local function SpellAt(slot)
     local t, id = GetActionInfo(slot)
-    if VB.IsSecret(t) or VB.IsSecret(id) or t ~= "spell" or not id then return nil end
+    if VB.IsSecret(t) or VB.IsSecret(id) then return nil end
+    if t == "macro" then   -- our at-the-mouse macro for a ground spell counts as that spell (GroundCursor.lua)
+        local sp = VB.GroundMacroAt and VB.GroundMacroAt(slot)
+        return sp and CanonByName(sp) or nil
+    end
+    if t ~= "spell" or not id then return nil end
     return Canon(id)
 end
 

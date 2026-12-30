@@ -82,7 +82,7 @@ local function itemsPage(p)
     -- what it learned: one at a time
     local lb = CreateFrame("Frame", nil, p)
     lb:SetPoint("TOPLEFT", 0, -132); lb:SetPoint("TOPRIGHT", 0, -132); lb:SetHeight(26)
-    K.Box(lb, { 0.16, 0.13, 0.05, 1 }, { 0.75, 0.6, 0.25, 1 })
+    K.Box(lb, { K.GOLD[1] * 0.18, K.GOLD[2] * 0.18, K.GOLD[3] * 0.18, 1 }, K.GOLD)
     lb.t = K.Text(lb, "GameFontHighlightSmall"); lb.t:SetPoint("LEFT", 8, 0); lb.t:SetPoint("RIGHT", -170, 0)
     lb.t:SetJustifyH("LEFT"); lb.t:SetWordWrap(false)
     lb.no = K.Button(lb, "Not now", 70, function() if lb.o then R():RefuseWhere(lb.o) end; p:Fill() end)
@@ -221,6 +221,15 @@ end
 ----------------------------------------------------------------------
 local function lookPage(p)
     header(p, "Look", "The sigil, or the old Reminder bar. Drag the sigil anywhere: it stays there.")
+    -- on / off (GitHub voidbars#1, 12-30: "get this Sigil off of my screen with ... another tick box"); the same switch as
+    -- Options "Show the consumables sigil" (the Reminder bar's enabled)
+    local show = K.Check(p, "Show the sigil (untick to hide it; your action bars stay)", function(box, on)
+        if InCombatLockdown() then box:SetChecked(not on); VB:Print("after the fight.") return end
+        VB:BarConfig("reminder").enabled = on and true or false
+        VB:RunOutOfCombat("visibility", function() VB:ApplyVisibility(); VB:ApplyBindings() end)
+        refresh()
+    end)
+    show:SetPoint("TOPLEFT", 0, -52)
     local look = K.Choice(p, "Show as", { { "sigil", "Sigil" }, { "bar", "Bar" } },
         function() return VoidBarsCharDB.reminderLook == "bar" and "bar" or "sigil" end,
         function(v)
@@ -228,18 +237,18 @@ local function lookPage(p)
             VoidBarsCharDB.reminderLook = v == "bar" and "bar" or nil
             VB:RebuildSmartBars(); refresh()
         end)
-    look:SetPoint("TOPLEFT", 0, -52)
+    look:SetPoint("TOPLEFT", 0, -84)
     local size = K.Slider(p, 300, "Sigil size", 0.6, 2.5, 0.05, function(v) return ("%.2f"):format(v) end,
         function() return tonumber(VoidBarsCharDB.sigilScale) or 1.7 end,
         function(v) VoidBarsCharDB.sigilScale = v; refresh() end)
-    size:SetPoint("TOPLEFT", 0, -86)
+    size:SetPoint("TOPLEFT", 0, -118)
     local back = K.Button(p, "Put the sigil back where it started", 230, function()
         local r = R()
         if InCombatLockdown() then VB:Print("after the fight.") return end
         if r and r.SG and VB.MoveReset then VB.MoveReset(r.SG) end
     end)
-    back:SetPoint("TOPLEFT", 0, -134)
-    function p:Fill() look:Sync(); if size.Sync then size:Sync() end end
+    back:SetPoint("TOPLEFT", 0, -166)
+    function p:Fill() show:SetChecked(VB:BarConfig("reminder").enabled ~= false); look:Sync(); if size.Sync then size:Sync() end end
 end
 
 local BUILD = { items = itemsPage, given = givenPage, ask = askPage, look = lookPage }
@@ -250,7 +259,7 @@ local function build(host)
     -- the side menu
     local side = CreateFrame("Frame", nil, P)
     side:SetPoint("TOPLEFT", 0, 0); side:SetPoint("BOTTOMLEFT", 0, 0); side:SetWidth(SIDE_W)
-    K.Box(side, { 0.035, 0.035, 0.055, 1 }, nil)
+    K.Box(side, K.PANEL, nil)
     local sec = K.Text(side, "GameFontNormalSmall", "CONSUMABLES"); sec:SetPoint("TOPLEFT", 12, -12)
     local pages, navs, cur = {}, {}, nil
     local function pick(key)
@@ -290,4 +299,5 @@ local function build(host)
     return P
 end
 
-VB:AddTab({ key = "consumables", label = "Consumables", icon = "Interface\\Icons\\INV_Potion_32", build = build })
+VB:AddTab({ key = "consumables", label = "Consumables", icon = "Interface\\Icons\\INV_Potion_32", build = build,
+    available = function() return not (VB.partRunning and VB.partRunning.bars == false) end })   -- part of Action bars (voidbars#1)

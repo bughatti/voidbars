@@ -65,7 +65,7 @@ switchCB.Text:SetFontObject("GameFontHighlight")
 switchCB:SetScript("OnClick", function(self)
 	if InCombatLockdown() then   -- the switch is a secure button: no show/hide in combat
 		self:SetChecked(not self:GetChecked())
-		print("|cff00c7ffVoidBars|r: leave combat to show or hide the switch.")
+		print("|cff8fd6ffVoidBars|r: leave combat to show or hide the switch.")
 		return
 	end
 	local show = self:GetChecked() and true or false
@@ -964,7 +964,7 @@ end)
 function VS.OpenOptions()
 	if InCombatLockdown() then
 		openAfterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
-		print("|cff00c7ffVoidBars|r: settings open when combat ends.")
+		print("|cff8fd6ffVoidBars|r: settings open when combat ends.")
 		return
 	end
 	VB:OpenWindow("rotation")   -- the VoidBars window's Rotation key tab

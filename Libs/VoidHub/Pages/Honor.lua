@@ -14,12 +14,12 @@ if not ns or ns.skip then return end   -- another Void addon's copy of VoidHub r
 local K = ns.Kit
 
 local function HH() return _G.VoidHonorHub end
-local GOLD, GREEN, RED, CYAN = "|cffffd27a", "|cff55ff55", "|cffff6655", "|cff00c7ff"
+local GOLD, GREEN, RED, CYAN = "|cffffd27a", "|cff55ff55", "|cffff6655", "|cff8fd6ff"
 
 local function card(parent, w, h)
     local c = CreateFrame("Frame", nil, parent)
     c:SetSize(w, h)
-    K.Box(c, { 0.08, 0.09, 0.12, 0.9 }, K.EDGE)
+    K.Box(c, K.CARD, K.EDGE)
     c.title = K.Text(c, "GameFontDisableSmall"); c.title:SetPoint("TOPLEFT", 10, -8)
     c.big = K.Text(c, "GameFontHighlightLarge"); c.big:SetPoint("TOPLEFT", 10, -24)
     c.sub = K.Text(c, "GameFontHighlightSmall"); c.sub:SetPoint("TOPLEFT", 10, -48); c.sub:SetWidth(w - 20); c.sub:SetJustifyH("LEFT")
@@ -539,7 +539,7 @@ end
 -- PvP quests: every WoW Forever PvP quest for your side (VoidHonor/Quests.lua), per battleground, with what it
 -- means for you now. Click one: the way to its giver (or, in your log, to where it's handed in).
 ----------------------------------------------------------------------
-local QSTATE = { log = { "in log", "|cffffd27a" }, open = { "open", "|cff55ff55" }, ["repeat"] = { "repeat", "|cff00c7ff" },
+local QSTATE = { log = { "in log", "|cffffd27a" }, open = { "open", "|cff55ff55" }, ["repeat"] = { "repeat", "|cff8fd6ff" },
     locked = { "locked", "|cffff9944" }, done = { "done", "|cff8c8c9e" }, gone = { "maybe gone", "|cff8c8c9e" } }
 
 local function QuestsBuild(host)

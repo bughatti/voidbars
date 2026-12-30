@@ -2784,7 +2784,7 @@ local function whenSecure(fn)
 			local q = secureQueue
 			secureQueue = nil
 			for _, f in ipairs(q) do f() end
-			print("|cff00c7ffVoidBars|r: set up now that combat is over.")
+			print("|cff8fd6ffVoidBars|r: set up now that combat is over.")
 		end)
 	end
 	secureQueue[#secureQueue + 1] = fn
@@ -3437,7 +3437,7 @@ function VS.SetActivity(a)
 	VoidBarsSeqDB.act = (a ~= "") and a or nil
 	if VS.acts and VS.acts.aoeName and a ~= "pvp" then VoidBarsSeqDB.aoe = false end
 	if InCombatLockdown() then
-		print("|cff00c7ffVoidBars|r: " .. ACT_LABEL[a] .. " goes on when the fight ends.")
+		print("|cff8fd6ffVoidBars|r: " .. ACT_LABEL[a] .. " goes on when the fight ends.")
 	end
 	PushMode()
 end
@@ -3682,7 +3682,7 @@ local function activityWords()
 end
 toggle:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText("|cff00c7ffVoidBars|r", 1, 1, 1)
+	GameTooltip:SetText("|cff8fd6ffVoidBars|r", 1, 1, 1)
 	-- the switch is an icon with no text: the tooltip says what key 1 runs now
 	GameTooltip:AddLine(modeLabel(btn:GetAttribute("aoe") and true or false, curAct()), 1, 1, 1)
 	local acts = hasActivities()
@@ -3731,7 +3731,7 @@ do
 	msg:SetPoint("CENTER", 0, 80)
 	-- the same overlay sets the rotation key and the mode switch key (capture.target)
 	capture:SetScript("OnShow", function(self)
-		msg:SetText("|cff00c7ffVoidBars|r: press the key for "
+		msg:SetText("|cff8fd6ffVoidBars|r: press the key for "
 			.. (self.target == "mode" and "switching ST / AoE" or "your rotation") .. "\n"
 			.. "|cffaaaaaa(a key, the mouse wheel up or down, or mouse button 3, 4 or 5;\n"
 			.. "Alt / Ctrl / Shift combinations work too. Esc cancels.)|r")
@@ -3769,7 +3769,7 @@ VS.toggle = toggle
 function VS.GetKey() return VoidBarsSeqDB and VoidBarsSeqDB.key end
 function VS.SetKey(key)
 	if not key then return end
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: leave combat to rebind.") return end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: leave combat to rebind.") return end
 	-- taking the mode switch key for the rotation: the mode switch lets go of it first
 	if VoidBarsSeqDB.modeKey == key and VS.SetModeKey then VS.SetModeKey(nil) end
 	local old = VoidBarsSeqDB.key
@@ -3783,7 +3783,7 @@ function VS.SetKey(key)
 end
 function VS.CaptureKey()
 	if InCombatLockdown() then
-		print("|cff00c7ffVoidBars|r: leave combat to rebind.")
+		print("|cff8fd6ffVoidBars|r: leave combat to rebind.")
 		return
 	end
 	capture.target = "rot"
@@ -3818,9 +3818,9 @@ VS.PendingModeKey = function() local p = pendingModeKey; pendingModeKey = nil; r
 function VS.GetModeKey() return VoidBarsSeqDB and VoidBarsSeqDB.modeKey end
 -- nil clears it
 function VS.SetModeKey(key)
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: leave combat to rebind.") return end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: leave combat to rebind.") return end
 	if key and key == VoidBarsSeqDB.key then
-		print("|cff00c7ffVoidBars|r: that's your rotation key. Pick another key for the mode switch.")
+		print("|cff8fd6ffVoidBars|r: that's your rotation key. Pick another key for the mode switch.")
 		return
 	end
 	local old = VoidBarsSeqDB.modeKey
@@ -3834,7 +3834,7 @@ function VS.SetModeKey(key)
 end
 function VS.CaptureModeKey()
 	if InCombatLockdown() then
-		print("|cff00c7ffVoidBars|r: leave combat to rebind.")
+		print("|cff8fd6ffVoidBars|r: leave combat to rebind.")
 		return
 	end
 	capture.target = "mode"
@@ -3925,22 +3925,22 @@ StaticPopupDialogs["VOIDSEQ_BUILDSTRING"] = {
 }
 function VS.ExportBuild()
 	if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits and C_Traits.GenerateImportString) then
-		print("|cff00c7ffVoidBars|r: talent API not available on this client.")
+		print("|cff8fd6ffVoidBars|r: talent API not available on this client.")
 		return
 	end
 	local cfg = C_ClassTalents.GetActiveConfigID()
-	if not cfg then print("|cff00c7ffVoidBars|r: no active talent config.") return end
+	if not cfg then print("|cff8fd6ffVoidBars|r: no active talent config.") return end
 	local ok, str = pcall(C_Traits.GenerateImportString, cfg)
 	if not ok then
-		print("|cff00c7ffVoidBars|r: talent API was BLOCKED (taint) -> " .. tostring(str))
+		print("|cff8fd6ffVoidBars|r: talent API was BLOCKED (taint) -> " .. tostring(str))
 		return
 	end
 	if type(str) == "string" and str ~= "" then
 		VS._buildString = str
 		StaticPopup_Show("VOIDSEQ_BUILDSTRING")
-		print("|cff00c7ffVoidBars|r: read your current build OK (" .. #str .. " chars). Copy it from the box.")
+		print("|cff8fd6ffVoidBars|r: read your current build OK (" .. #str .. " chars). Copy it from the box.")
 	else
-		print("|cff00c7ffVoidBars|r: got no usable string back (value: " .. tostring(str) .. ").")
+		print("|cff8fd6ffVoidBars|r: got no usable string back (value: " .. tostring(str) .. ").")
 	end
 end
 SLASH_VSBUILD1 = "/vsbuild"
@@ -3966,27 +3966,27 @@ function VS.DetachedImporter()
 		return { ID = ci and ci.treeIDs and ci.treeIDs[1] }
 	end
 	function imp:IsInspecting() return false end
-	function imp:ShowImportError(err) print("|cff00c7ffVoidBars|r import error: " .. tostring(err)) end
+	function imp:ShowImportError(err) print("|cff8fd6ffVoidBars|r import error: " .. tostring(err)) end
 	function imp:OnTraitConfigCreateStarted() end
 	return imp
 end
 
 function VS.ImportBuild(str, name)
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: leave combat to import talents.") return end
-	if type(str) ~= "string" or str == "" then print("|cff00c7ffVoidBars|r: no build string (node builds can only be put on your current talents).") return end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: leave combat to import talents.") return end
+	if type(str) ~= "string" or str == "" then print("|cff8fd6ffVoidBars|r: no build string (node builds can only be put on your current talents).") return end
 	if C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn("Blizzard_PlayerSpells") end
 	if not (ClassTalentImportExportMixin and CreateFromMixins and C_ClassTalents and C_ClassTalents.GetActiveConfigID) then
-		print("|cff00c7ffVoidBars|r: talent import API not available.")
+		print("|cff8fd6ffVoidBars|r: talent import API not available.")
 		return
 	end
 	local imp = VS.DetachedImporter()
 	local ok, res = pcall(imp.ImportLoadout, imp, str, name or "VoidSeq Recommended")
 	if not ok then
-		print("|cff00c7ffVoidBars|r: import call ERRORED (taint or bad reuse) -> " .. tostring(res))
+		print("|cff8fd6ffVoidBars|r: import call ERRORED (taint or bad reuse) -> " .. tostring(res))
 	elseif res then
-		print("|cff00c7ffVoidBars|r: build loaded -- now open your Talents, pick 'VoidSeq ...' from the loadout dropdown, and Apply.")
+		print("|cff8fd6ffVoidBars|r: build loaded -- now open your Talents, pick 'VoidSeq ...' from the loadout dropdown, and Apply.")
 	else
-		print("|cff00c7ffVoidBars|r: import returned false (see the error line above).")
+		print("|cff8fd6ffVoidBars|r: import returned false (see the error line above).")
 	end
 end
 -- Talent STAGING -- the leveling-friendly way to load a build. Instead of creating a new
@@ -4082,7 +4082,7 @@ function VS.ValidateBuilds(force)
 			end
 		end
 	end
-	for _, line in ipairs(bad) do print("|cff00c7ffVoidBars|r build check -- " .. line) end
+	for _, line in ipairs(bad) do print("|cff8fd6ffVoidBars|r build check -- " .. line) end
 	return bad
 end
 do
@@ -4107,7 +4107,7 @@ do
 end
 
 function VS.StageBuild(str, label)
-	local P = "|cff00c7ffVoidBars|r: "
+	local P = "|cff8fd6ffVoidBars|r: "
 	if InCombatLockdown() then print(P .. "leave combat to change talents.") return end
 	local isNodes = type(str) == "table"
 	local entries, cfg, treeID
@@ -4265,15 +4265,15 @@ local applyWatch = CreateFrame("Frame")
 applyWatch:SetScript("OnEvent", function(self, event, arg)
 	if arg ~= self.cfg and arg ~= self.saved then return end   -- another trait config (profession, etc.)
 	if event == "CONFIG_COMMIT_FAILED" then
-		print("|cff00c7ffVoidBars|r: the talent change failed (moved, or got interrupted?). Pick the build again.")
+		print("|cff8fd6ffVoidBars|r: the talent change failed (moved, or got interrupted?). Pick the build again.")
 	else
-		print("|cff00c7ffVoidBars|r: " .. (self.label or "build") .. " applied.")
+		print("|cff8fd6ffVoidBars|r: " .. (self.label or "build") .. " applied.")
 	end
 	self:UnregisterAllEvents()
 	self.token = (self.token or 0) + 1
 end)
 function VS.ApplyStaged(cfg, label)
-	local P = "|cff00c7ffVoidBars|r: "
+	local P = "|cff8fd6ffVoidBars|r: "
 	label = label or "the build"
 	if not C_Traits.ConfigHasStagedChanges(cfg) then
 		print(P .. "your talents already match " .. label .. ".")
@@ -4365,7 +4365,7 @@ end
 -- Loadouts: each switch makes the build's loadout fresh (so it's always the advertised
 -- build, even after the weekly list changes or a hand edit) and deletes only the one THIS
 -- feature made before for that build -- recorded by config ID, never matched by name.
-local SW_P = "|cff00c7ffVoidBars|r: "
+local SW_P = "|cff8fd6ffVoidBars|r: "
 local sw           -- the switch in progress
 local swFrame = CreateFrame("Frame")
 
@@ -4566,7 +4566,7 @@ local function MatchQueueRole()
 	local ticked = { tank, healer, dps }
 	if ticked[box] then return end
 	SetLFGRoles(leader, box == 1, box == 2, box == 3)
-	print("|cff00c7ffVoidBars|r: Group Finder role set to "
+	print("|cff8fd6ffVoidBars|r: Group Finder role set to "
 		.. (box == 1 and "Tank" or box == 2 and "Healer" or "Damage") .. " to match your spec.")
 end
 do
@@ -4600,7 +4600,7 @@ SlashCmdList["VSIMPORT"] = function()
 	if b then
 		VS.StageBuild(b.build, b.name)
 	else
-		print("|cff00c7ffVoidBars|r: no recommended build for " .. tostring(currentSpec) .. " yet.")
+		print("|cff8fd6ffVoidBars|r: no recommended build for " .. tostring(currentSpec) .. " yet.")
 	end
 end
 
@@ -4733,7 +4733,7 @@ end
 
 function VS.PrintRotationCheck()
 	local r = VS.CheckRotation()
-	local P = "|cff00c7ffVoidBars|r rotation check (" .. specLabel(currentSpec) .. "): "
+	local P = "|cff8fd6ffVoidBars|r rotation check (" .. specLabel(currentSpec) .. "): "
 	print(P .. VS.RotationSummary(r))
 	if #r.missing > 0 then print("  Not in your spellbook yet: " .. table.concat(r.missing, ", ") .. "  (left out of the button; each joins the rotation when you learn or talent it)") end
 	if #r.dead > 0 then print("  Steps skipped until you learn their spell: " .. table.concat(r.dead, ", ")) end
@@ -4749,7 +4749,7 @@ function VS.DaggerWarning(r)
 	if (select(4, GetBuildInfo()) or 0) < 100000 then return end
 	r = r or VS.CheckRotation()
 	if r.used and r.used["Backstab"] and not MainHandIsDagger() then
-		print("|cff00c7ffVoidBars|r: |cffff5555Backstab needs a dagger in your MAIN hand|r -- "
+		print("|cff8fd6ffVoidBars|r: |cffff5555Backstab needs a dagger in your MAIN hand|r -- "
 			.. "equip one or key 1 stalls on Backstab.")
 	end
 end
@@ -4830,13 +4830,13 @@ local function UpdateHealMacros(quiet)
 		end
 	end
 	if full and not quiet then
-		print("|cff00c7ffVoidBars|r: your character macro list is full -- free a slot so the healer key macros (Lifebloom on the tank, ...) can be made.")
+		print("|cff8fd6ffVoidBars|r: your character macro list is full -- free a slot so the healer key macros (Lifebloom on the tank, ...) can be made.")
 	end
 	if tank ~= healMacroTank then
 		healMacroTank = tank
 		local nm = tank and UnitName(tank)
 		if tank and not (issecretvalue and issecretvalue(nm)) and nm and not quiet then
-			print("|cff00c7ffVoidBars|r: Lifebloom / Ironbark keys now aim at " .. nm .. " (tank).")
+			print("|cff8fd6ffVoidBars|r: Lifebloom / Ironbark keys now aim at " .. nm .. " (tank).")
 		end
 	end
 	return out
@@ -4955,7 +4955,7 @@ local function AutoCheck()
 		local r = VS.CheckRotation()
 		local s = VS.RotationSummary(r)
 		if lastCheck and s ~= lastCheck then
-			print("|cff00c7ffVoidBars|r rotation check: " .. s .. ((#r.missing + #r.dead > 0 or r.heroMismatch) and "  (/vscheck for details)" or ""))
+			print("|cff8fd6ffVoidBars|r rotation check: " .. s .. ((#r.missing + #r.dead > 0 or r.heroMismatch) and "  (/vscheck for details)" or ""))
 		end
 		lastCheck = s
 		if VS.RefreshOptions then VS.RefreshOptions() end
@@ -4989,7 +4989,7 @@ local function editable()
 	local r = VS.Mine.Create(VS.mineSlot, VS.MineDefaultName(), seqFor("ST"), seqFor("AOE"),
 		suggestedHead(), VoidBarsSeqDB.mods, { from = currentSpec, fromRev = d and ((d.rev or 0) .. ":" .. DEFAULTS_VER) or nil })
 	VS.Mine.SetActive(VS.mineSlot, r.name)
-	print("|cff00c7ffVoidBars|r: your change started your own rotation, |cffffd700" .. r.name
+	print("|cff8fd6ffVoidBars|r: your change started your own rotation, |cffffd700" .. r.name
 		.. "|r. The suggested one stays as it ships; switch back any time under |cffffd700Rotation|r in /vseq.")
 	if VS.RefreshOptions then VS.RefreshOptions() end
 end
@@ -5022,7 +5022,7 @@ function VS.Defaults(mode)
 	local my = mine()
 	if not my then
 		if VS.unsupportedSpec then
-			print("|cff00c7ffVoidBars|r has no suggested rotation for |cffffd700" .. VS.unsupportedSpec
+			print("|cff8fd6ffVoidBars|r has no suggested rotation for |cffffd700" .. VS.unsupportedSpec
 				.. "|r yet: build your own in the editor (/vseq).")
 		end
 		return
@@ -5088,10 +5088,10 @@ end
 function VS.MineList() return VS.Mine and VS.mineSlot and VS.Mine.List(VS.mineSlot) or {} end
 function VS.MineActive() local my = mine(); return my and my.name or nil end
 local function switched(msg)
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: it loads when combat ends.") end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: it loads when combat ends.") end
 	VS.Apply()
 	PushMode()
-	if msg then print("|cff00c7ffVoidBars|r: " .. msg) end
+	if msg then print("|cff8fd6ffVoidBars|r: " .. msg) end
 	if VS.RefreshOptions then VS.RefreshOptions() end
 end
 -- name = one of yours, nil = the suggested rotation
@@ -5313,7 +5313,7 @@ local function migrateEdits(slot)
 		VS.Mine.SetActive(slot, active.name)
 	elseif made then
 		C_Timer.After(8, function()
-			print("|cff00c7ffVoidBars|r: the suggested rotation was updated. Your edited one is saved as |cffffd700"
+			print("|cff8fd6ffVoidBars|r: the suggested rotation was updated. Your edited one is saved as |cffffd700"
 				.. made.name .. "|r: pick it under |cffffd700Rotation|r in /vseq to keep using it.")
 		end)
 	end
@@ -5385,18 +5385,18 @@ end
 SLASH_VSFOREVER1 = "/vsforever"
 SlashCmdList["VSFOREVER"] = function()
 	if not VoidBarsSeqDB then return end
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: leave combat first.") return end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: leave combat first.") return end
 	VoidBarsSeqDB.testForever = (not VoidBarsSeqDB.testForever) or nil
 	ApplySpec()
 	PushMode()
-	print("|cff00c7ffVoidBars|r: Forever test " .. (VoidBarsSeqDB.testForever
+	print("|cff8fd6ffVoidBars|r: Forever test " .. (VoidBarsSeqDB.testForever
 		and ("|cff55ff55ON|r, running " .. tostring(currentSpec)) or "|cffff5555OFF|r"))
 end
 
 -- Pick the rotation for the current spec (nil = automatic: tuned, else your hero tree's).
 -- Saved per character and spec; loads at once out of combat.
 function VS.SetRotationPick(key)
-	if InCombatLockdown() then print("|cff00c7ffVoidBars|r: leave combat to change the rotation.") return end
+	if InCombatLockdown() then print("|cff8fd6ffVoidBars|r: leave combat to change the rotation.") return end
 	VoidBarsSeqCharDB = VoidBarsSeqCharDB or {}
 	VoidBarsSeqCharDB.rotPick = VoidBarsSeqCharDB.rotPick or {}
 	if IS_FOREVER then
@@ -5414,7 +5414,7 @@ function VS.SetRotationPick(key)
 	ApplySpec()
 	PushMode()
 	ApplyEnabled()
-	print("|cff00c7ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec) .. "|r rotation.")
+	print("|cff8fd6ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec) .. "|r rotation.")
 	if VS.RefreshOptions then VS.RefreshOptions() end
 end
 
@@ -5440,7 +5440,7 @@ local function ClearPushedKey1()
 		if t == "spell" and id == spellID then
 			PickupAction(slot)
 			ClearCursor()
-			print("|cff00c7ffVoidBars|r: took " .. (C_Spell.GetSpellName(spellID) or "a new spell")
+			print("|cff8fd6ffVoidBars|r: took " .. (C_Spell.GetSpellName(spellID) or "a new spell")
 				.. " off key 1 (the game put it there). It's in your spellbook.")
 		end
 	end
@@ -5563,10 +5563,10 @@ ev:SetScript("OnEvent", function(_, event, unit)
 			if VS.unsupportedSpec then
 				-- same wording as a spec change: a spec without a built-in rotation loads
 				-- nothing (it printed "loaded the Unholy rotation" on a Hunter, 2026-10-29)
-				print("|cff00c7ffVoidBars|r has no built-in rotation for |cffffd700"
+				print("|cff8fd6ffVoidBars|r has no built-in rotation for |cffffd700"
 					.. VS.unsupportedSpec .. "|r yet. Build one in the editor (/vseq).")
 			else
-				print("|cff00c7ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec) .. "|r rotation (hero tree changed).")
+				print("|cff8fd6ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec) .. "|r rotation (hero tree changed).")
 			end
 		end
 		if event == "PLAYER_LEVEL_UP" then
@@ -5583,7 +5583,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
 					unspent = unspent + (c.quantity or 0)
 				end
 				if unspent > 0 then
-					print("|cff00c7ffVoidBars|r: " .. unspent .. " new talent point(s). Type |cffffd700/vsimport|r to spend them ("
+					print("|cff8fd6ffVoidBars|r: " .. unspent .. " new talent point(s). Type |cffffd700/vsimport|r to spend them ("
 						.. (b.name or "recommended build") .. ").")
 				end
 			end)
@@ -5620,7 +5620,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
 		end
 		-- (after ApplySpec: a first login has no rotation seeded before it)
 		if newKey and VoidBarsSeqDB.enabled and VS.HasRotation() then
-			print("|cff00c7ffVoidBars|r is on key |cffffd7001|r. Change it in /vseq.")
+			print("|cff8fd6ffVoidBars|r is on key |cffffd7001|r. Change it in /vseq.")
 		end
 		AutoCheck()   -- first run only records the baseline (spell data needs a moment)
 		-- restore saved mode + position. A /reload in combat logs in under lockdown: the
@@ -5650,10 +5650,10 @@ ev:SetScript("OnEvent", function(_, event, unit)
 			if VS.unsupportedSpec then
 				-- "loaded the Unholy rotation" on a Demonology warlock read as wrong
 				-- spells being loaded (2026-10-25); nothing is seeded for these specs
-				print("|cff00c7ffVoidBars|r has no built-in rotation for |cffffd700"
+				print("|cff8fd6ffVoidBars|r has no built-in rotation for |cffffd700"
 					.. VS.unsupportedSpec .. "|r yet. Build one in the editor (/vseq).")
 			else
-				print("|cff00c7ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec)
+				print("|cff8fd6ffVoidBars|r loaded the |cffffd700" .. specLabel(currentSpec)
 					.. "|r rotation (" .. (oneMode and "one mode: who you hover decides" or (aoe and "AoE" or "ST") .. " mode") .. ").")
 			end
 			AutoCheck()

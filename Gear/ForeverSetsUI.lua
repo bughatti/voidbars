@@ -21,7 +21,7 @@ local S = {}
 VG.ForeverSetsUI = S
 
 local GetItemInfo = C_Item.GetItemInfo   -- (the old global is gone in 12.1.5-era clients)
-local GREY, GREEN, GOLD, BLUE, ORANGE = "|cff9a9aa6", "|cff66ff66", "|cffffd200", "|cff00c7ff", "|cffff8800"
+local GREY, GREEN, GOLD, BLUE, ORANGE = "|cff9a9aa6", "|cff66ff66", "|cffffd200", "|cff8fd6ff", "|cffff8800"
 local SLOT = { INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulder", INVTYPE_CLOAK = "Back",
     INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest", INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands", INVTYPE_WAIST = "Waist",
     INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet", INVTYPE_FINGER = "Ring", INVTYPE_TRINKET = "Trinket",

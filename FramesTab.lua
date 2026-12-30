@@ -64,7 +64,7 @@ local function bindings(host)
             box:SetSize(CELL_W, CELL_H)
             box:SetPoint("TOPLEFT", 16 + LABEL_W + (c - 1) * (CELL_W + 6), y)
             box:SetAutoFocus(false); box:SetFontObject("GameFontHighlightSmall"); box:SetTextInsets(6, 6, 0, 0)
-            K.Box(box, { 0.03, 0.03, 0.05, 1 }, K.EDGE)
+            K.Box(box, K.FIELD, K.EDGE)
             box.key = m.id .. btn.id
             box:SetScript("OnEnterPressed", commit)
             box:SetScript("OnEscapePressed", function(s) s:ClearFocus(); render() end)

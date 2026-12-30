@@ -426,7 +426,7 @@ function VB:ImportBlizzardLayout(fromOptions)
 end
 
 StaticPopupDialogs.VOIDBARS_FIRSTRUN = {
-    text = "|cff00c7ffVoidBars|r is now running your action bars.\n\nIt copied where your Blizzard bars were. "
+    text = "|cff8fd6ffVoidBars|r is now running your action bars.\n\nIt copied where your Blizzard bars were. "
         .. "Want the clean layout instead? Keys 1-7 and Shift 1-7 in a block at the bottom, with "
         .. "Consumables, Travel and Professions bars around it, and the best spells for your spec on those keys.\n\n"
         .. "Your current bars are saved first, so you can always go back (Options -> VoidBars -> Restore).",

@@ -62,7 +62,7 @@ local function CreateMinimapButton()
 
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("|cff00c7ffVoidBars Gear|r")
+        GameTooltip:SetText("|cff8fd6ffVoidBars Gear|r")
         if VoidGear.IS_FOREVER then
             GameTooltip:AddLine("Click: your gear and the dungeon / quest upgrades for your level", 1, 1, 1, true)
             GameTooltip:AddLine("Drag: reposition", 0.7, 0.7, 0.7)

@@ -18,7 +18,7 @@ local function build(host)
     local P = CreateFrame("Frame", nil, host)
     P:SetAllPoints()
     local x = 16
-    local hd = K.Text(P, "GameFontNormal", "|cff00c7ffParts|r"); hd:SetPoint("TOPLEFT", x, -14)
+    local hd = K.Text(P, "GameFontNormal", "|cff8fd6ffParts|r"); hd:SetPoint("TOPLEFT", x, -14)
     local sub = K.Text(P, "GameFontDisableSmall", "Uncheck what you don't want. A part that's off runs nothing, and Blizzard's own version stays. Its settings are kept.")
     sub:SetPoint("TOPLEFT", x, -32); sub:SetPoint("RIGHT", -16, 0); sub:SetJustifyH("LEFT")
 
@@ -46,7 +46,7 @@ local function build(host)
     -- Setup: the activity the rotation key's switch is on, and the setup that goes with it (ModeSwap.lua: keys 2-7 and
     -- Shift 1-7, gear, talents, party frames, nameplates). A click picks it the same way the switch's menu does.
     local sy = -54 - #VB.PARTS * 48 - 6
-    local shd = K.Text(P, "GameFontNormal", "|cff00c7ffSetup|r"); shd:SetPoint("TOPLEFT", x, sy)
+    local shd = K.Text(P, "GameFontNormal", "|cff8fd6ffSetup|r"); shd:SetPoint("TOPLEFT", x, sy)
     local ssub = K.Text(P, "GameFontDisableSmall", "Keys 2-7 and Shift 1-7, gear, talents, party & raid frames and nameplates. What you change is kept in it when you switch.")
     ssub:SetPoint("LEFT", shd, "RIGHT", 10, 0); ssub:SetPoint("RIGHT", -16, 0); ssub:SetJustifyH("LEFT"); ssub:SetWordWrap(false)
     P.acts = {}
@@ -77,7 +77,7 @@ local function build(host)
     local bar = CreateFrame("Frame", nil, P)
     bar:SetHeight(30)
     bar:SetPoint("BOTTOMLEFT", x - 4, 36); bar:SetPoint("RIGHT", -12, 0)
-    K.Box(bar, { 0.04, 0.18, 0.24, 1 }, { K.A[1], K.A[2], K.A[3], 0.8 })
+    K.Box(bar, K.SEL, { K.A[1], K.A[2], K.A[3], 0.8 })
     bar.text = K.Text(bar, "GameFontHighlight"); bar.text:SetPoint("LEFT", 10, 0)
     bar.btn = K.Button(bar, "Reload now", 110, function() ReloadUI() end); bar.btn:SetPoint("RIGHT", -6, 0)
     P.bar = bar

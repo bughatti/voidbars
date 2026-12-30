@@ -380,36 +380,36 @@ local function OnItemTooltip(tooltip, data)
     local r = results[slotID]
     if not r then return end
     local col = TRACK_COLOR[r.track] or "ffffffff"
-    tooltip:AddLine(" ")
+    VoidTipLines.Add(tooltip, " ")
     local stepTxt = r.known and ("  (+%d ilvl)"):format(math.floor(r.step + 0.5)) or ""
-    tooltip:AddLine(("|cff00c7ffUpgrade:|r |c%s%s %d/%d|r -> %d/%d%s")
+    VoidTipLines.Add(tooltip, ("|cff8fd6ffUpgrade:|r |c%s%s %d/%d|r -> %d/%d%s")
         :format(col, r.track, r.cur, r.max, r.cur + 1, r.max, stepTxt))
     if r.known then
         if r.free or (r.cost or 0) <= 0 then
-            tooltip:AddLine("Next step is FREE (discounted) -- do it now", 0.2, 1, 0.2)
+            VoidTipLines.Add(tooltip, "Next step is FREE (discounted) -- do it now", 0.2, 1, 0.2)
         else
-            tooltip:AddLine(("Next step costs %d %s%s"):format(r.cost, r.crestName or "crests",
+            VoidTipLines.Add(tooltip, ("Next step costs %d %s%s"):format(r.cost, r.crestName or "crests",
                 r.discounted and " |cff33ff33(discounted)|r" or ""), 1, 1, 1)
         end
         -- Heads-up when the step after this one gets pricier or needs another crest.
         if r.nextCost and r.cost and (r.nextCost > r.cost or r.nextCrest ~= r.crestName) then
-            tooltip:AddLine(("The step after costs %d %s"):format(r.nextCost, r.nextCrest or "crests"),
+            VoidTipLines.Add(tooltip, ("The step after costs %d %s"):format(r.nextCost, r.nextCrest or "crests"),
                 1, 0.82, 0.3)
         end
-        if r.failure then tooltip:AddLine(r.failure, 1, 0.3, 0.3, true) end
+        if r.failure then VoidTipLines.Add(tooltip, r.failure, 1, 0.3, 0.3, true) end
     else
-        tooltip:AddLine("Open the upgrade NPC once for exact crest costs", 0.6, 0.6, 0.6)
+        VoidTipLines.Add(tooltip, "Open the upgrade NPC once for exact crest costs", 0.6, 0.6, 0.6)
     end
     local pool = r.crestName or (r.track .. " crests")
     if r.of == 1 then
-        tooltip:AddLine(("Your only item using %s"):format(pool), 0.2, 1, 0.2)
+        VoidTipLines.Add(tooltip, ("Your only item using %s"):format(pool), 0.2, 1, 0.2)
     elseif r.rank == 1 then
-        tooltip:AddLine(("Best value for your %s (1 of %d)"):format(pool, r.of), 0.2, 1, 0.2)
+        VoidTipLines.Add(tooltip, ("Best value for your %s (1 of %d)"):format(pool, r.of), 0.2, 1, 0.2)
     else
-        tooltip:AddLine(("#%d of %d for your %s -- %d%% of the stats-per-crest of the best one")
+        VoidTipLines.Add(tooltip, ("#%d of %d for your %s -- %d%% of the stats-per-crest of the best one")
             :format(r.rank, r.of, pool, r.pct), 1, 1, 1, true)
     end
-    tooltip:AddLine("Badge: |cff33ff33green|r = do first, |cffffd919yellow|r = next, |cff9e9e9egrey|r = later. Letter = crest type.",
+    VoidTipLines.Add(tooltip, "Badge: |cff33ff33green|r = do first, |cffffd919yellow|r = next, |cff9e9e9egrey|r = later. Letter = crest type.",
         0.6, 0.6, 0.6, true)
 end
 
@@ -522,7 +522,7 @@ function UA:CatalystReport()
         if eq then
             line = line .. ("%s %d%s%s%s"):format(eq.link, eq.ilvl, eq.track,
                 eq.set and (" |cff1eff00[" .. eq.set .. "]|r") or "",
-                eq.conv and " |cff00c7ff(convertible)|r" or "")
+                eq.conv and " |cff8fd6ff(convertible)|r" or "")
         else
             line = line .. "empty"
         end
