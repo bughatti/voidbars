@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.3] — 2026-12-31
+
+- **Ground spells land at your mouse again after a relog.** When the game reloaded your macros at login, VoidBars no longer recognized its own "@Blizzard" / "@Flamestrike" macros, so a level-up layout change or a relog left the plain spell (with the green circle) on the button. They are recognized again, and the buttons switch back by themselves.
+
 ## [2.2.2] — 2026-12-30
 
 - Void minimap button: each addon is listed once, named by what's inside it, and the list of Void addons says which addon each merged one lives in now.

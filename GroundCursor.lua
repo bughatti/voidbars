@@ -57,8 +57,11 @@ end
 local function OurMacroSpell(idx)
     if not idx or idx == 0 then return nil end
     local name, _, body = GetMacroInfo(idx)
-    if type(name) ~= "string" or name:sub(1, #PREFIX) ~= PREFIX then return nil end
-    local sp = type(body) == "string" and body:match("/cast %[@cursor%] ([^\r\n]+)")
+    if type(name) ~= "string" or name:sub(1, #PREFIX) ~= PREFIX or type(body) ~= "string" then return nil end
+    -- the game reloads macros from macros-cache.txt at login: the text can come back with CR or a line break at the end,
+    -- which made our own macro look like the player's after a relog (spells stayed plain: green circle, 12-31)
+    body = body:gsub("\r", ""):gsub("%s+$", "")
+    local sp = body:match("/cast %[@cursor%] ([^\n]+)")
     if sp and GROUND[sp] and MacroName(sp) == name and body == MacroBody(sp) then return sp end
     return nil
 end
