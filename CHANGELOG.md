@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.2] — 2026-12-30
+
+- Void minimap button: each addon is listed once, named by what's inside it, and the list of Void addons says which addon each merged one lives in now.
+
 ## [2.2.1] — 2026-12-30
 
 - **A part you switch off now runs nothing at all.** With Action bars off (Home), none of its pieces keep working in the background any more: the pet, stance and world-marker bars, the button updates, the suggested-layout and per-spec layout watchers, the damage recorder and the riding-gear check (it still puts back any riding gear it swapped on before, then stops). Less work for your PC when you only use, say, the rotation key.

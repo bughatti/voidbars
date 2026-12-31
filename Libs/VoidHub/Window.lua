@@ -90,10 +90,11 @@ local ADDONS = {
       desc = "Type a place, an NPC or a service: a route along roads, flight paths, boats and zeppelins. Part of VoidMap." },
     { name = "VoidMap",        label = "World map",     group = 1, games = "fr", cf = 1789971, icon = "Interface\\Icons\\INV_Misc_Map02",
       desc = "The world map, the quest guide, the GPS and the dungeon guide in one addon (VoidMap 0.5). Each is a tab of its window; turn parts on or off on its Home tab." },
-    { name = "VoidLayer",      label = "Layers",        group = 1, games = "f",  cf = 1794524, icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
-      desc = "See your layer, hop to another with one click, rares up on other layers." },
-    { name = "VoidSweep",      label = "Map radar",     group = 1, games = "fr", cf = 1731000, icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
-      desc = "Rares, chests and campfires around you, seen by you and every Void player." },
+    { name = "VoidLayer",      label = "Layers",        group = 1, games = "fr", cf = 1794524, icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
+      desc = "Layer hop and finder (WoW Forever), gathering nodes and treasures in one addon (VoidLayer 0.7). Turn each part on or off on its Parts page." },
+    -- part of VoidLayer from VoidSweep 1.0 (the stub; hostFrom): its state, version and switch are VoidLayer's then (12-30)
+    { name = "VoidSweep",      label = "Map radar",     group = 1, games = "fr", cf = 1731000, addon = "VoidLayer", hostFrom = 1, icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+      desc = "Rares, chests and campfires around you, seen by you and every Void player. Part of VoidLayer." },
     { name = "VoidGear",       label = "Gear",          group = 2, games = "fr", cf = 1774945, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\INV_Chest_Plate16",
       desc = "Your upgrades and where to get them." },
     { name = "VoidBags",       label = "Bags",          group = 2, games = "fr", cf = 1545029, icon = "Interface\\Icons\\INV_Misc_Bag_08",
@@ -105,8 +106,9 @@ local ADDONS = {
     -- not on CurseForge yet (cf = nil): listed only where it's installed
     { name = "VoidCraft",      label = "Crafting",      group = 3, games = "f",  cf = nil, icon = "Interface\\Icons\\Trade_Engraving",
       desc = "Crafting between two players: who offers crafting in Trade chat, and every recipe you know." },
-    { name = "VoidGather",     label = "Gathering",     group = 3, games = "fr", cf = 1730949, icon = "Interface\\Icons\\Trade_Herbalism",
-      desc = "Every ore, herb and skinning spot on your map, shared between players." },
+    -- part of VoidLayer from VoidGather 1.0 (the stub; hostFrom), 12-30
+    { name = "VoidGather",     label = "Gathering",     group = 3, games = "fr", cf = 1730949, addon = "VoidLayer", hostFrom = 1, icon = "Interface\\Icons\\Trade_Herbalism",
+      desc = "Every ore, herb and skinning spot on your map, shared between players. Part of VoidLayer." },
     { name = "VoidBars",       label = "Bars & combat", group = 4, games = "fr", cf = 1773764, icon = "Interface\\Icons\\INV_Misc_Gear_01",
       desc = "Action bars, party & raid frames, nameplates, a one-button rotation and gear in one addon (VoidBars 2.0). Turn each part on or off on its Home page." },
     { name = "VoidSequencer",  label = "Sequencer",     group = 4, games = "fr", cf = 1773743, foldedInto = "VoidBars", stubFrom = 2, icon = "Interface\\Icons\\Ability_Rogue_Sprint",

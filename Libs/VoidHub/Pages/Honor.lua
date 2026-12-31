@@ -634,17 +634,24 @@ local function SettingsBuild(host)
     return K.SettingsPage(host, blocks, 420)
 end
 
+-- VoidHonor's parts (12-30: PvP and Bounties, each can be switched off): the page shows whenever VoidHonor is loaded,
+-- Parts first; the PvP sections only while PvP runs, Bounties' lists while Bounties run
+local function HP() local m = _G.VoidHonorParts; return (m and m.PARTS and m.PartState) and m or nil end
 ns.RegisterPage("VoidHonor", {
-    available = function() return HH() ~= nil end,
+    available = function() return HH() ~= nil or HP() ~= nil end,
     sections = function()
-        local out = {
-            { key = "plan", label = "Planner", build = PlanBuild },
-            { key = "log", label = "Did it count", build = LogBuild },
-            { key = "bgs", label = "Battlegrounds", build = BgBuild },
-            { key = "world", label = "World PvP", build = WorldBuild },
-            { key = "shop", label = "Honor shop", build = ShopBuild },
-            { key = "quests", label = "PvP quests", build = QuestsBuild },
-        }
+        local out = {}
+        if HP() then out[#out + 1] = { key = "parts", label = "Parts", build = function(host) return ns.PartsSection(HP)(host) end } end
+        if HH() then
+            for _, s in ipairs({
+                { key = "plan", label = "Planner", build = PlanBuild },
+                { key = "log", label = "Did it count", build = LogBuild },
+                { key = "bgs", label = "Battlegrounds", build = BgBuild },
+                { key = "world", label = "World PvP", build = WorldBuild },
+                { key = "shop", label = "Honor shop", build = ShopBuild },
+                { key = "quests", label = "PvP quests", build = QuestsBuild },
+            }) do out[#out + 1] = s end
+        end
         -- VoidBounty's lists (Blood debts, Sightings, Most wanted; with writs on: My hunts, Ledger), from its own builders
         local B = BH()
         if B and B.NAV and B.Items and ns.BountyList then
@@ -656,7 +663,11 @@ ns.RegisterPage("VoidHonor", {
                 if inNav[id] and B.Items[id] then out[#out + 1] = { key = "b_" .. id, label = LABEL[id], build = ns.BountyList(id) } end
             end
         end
-        out[#out + 1] = { key = "settings", label = "Settings", build = SettingsBuild }
+        if HH() then
+            out[#out + 1] = { key = "settings", label = "Settings", build = SettingsBuild }
+        elseif BH() and ns.BountySettingsBlocks then   -- only Bounties runs: its own settings (the PvP ones read the rank data)
+            out[#out + 1] = { key = "settings", label = "Settings", build = function(host) return K.SettingsPage(host, ns.BountySettingsBlocks(), 420) end }
+        end
         return out
     end,
 })

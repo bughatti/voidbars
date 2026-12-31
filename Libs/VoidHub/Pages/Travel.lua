@@ -184,11 +184,12 @@ local function PartsFor(host, M)
     function P:Sync()
         for _, r in ipairs(self.rows) do
             local p, s = r.p, M:PartState(r.p)
-            local fixed = p.always or s.where == "missing" or s.where == "old"
+            local fixed = p.always or s.where == "missing" or s.where == "old" or s.where == "retail"
             r.check:SetChecked(s.wanted); r.check:SetEnabled(not fixed); r.check:SetAlpha(fixed and 0.4 or 1)
             local t
             if p.always then t = "|cff73d973on|r " .. K.GREY .. "(always)|r"
             elseif s.where == "missing" then t = K.GREY .. "not installed|r"
+            elseif s.where == "retail" then t = K.GREY .. "WoW Forever only|r"   -- (VoidLayer's Layers on retail, 12-30)
             elseif s.where == "old" then t = "|cffffd100your old " .. (p.old or p.label or "") .. " runs it|r"
             elseif M:PartChanged(s) then t = "|cffffd100" .. (s.wanted and "on after a reload" or "off after a reload") .. "|r"
             elseif s.wanted and not s.running then t = "|cffffd100on, but didn't load|r"
