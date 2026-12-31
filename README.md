@@ -66,7 +66,7 @@ VoidBars 2.0 brings together five Void addons that were always built to work tog
 - **Your key, your call:** any key or the mouse wheel, a second key that flips Single Target / AoE, an optional key-press light, and a check of which of the rotation's spells you have.
 - **Is it allowed?** Yes. It's a one-button macro: a secure button whose macro is rebuilt out of combat. Nothing casts without you pressing the key.
 - **Run report (VoidBars window, Runs tab):** after each dungeon or raid, your damage and place in the group, each boss with your DPS (kills and wipes), presses that failed ("not behind", "out of range"), enemy casts that finished or got kicked, and time with no press of yours. It reads Blizzard's own damage meter after each fight.
-- **Poison alarm (WoW Forever rogues, level 20+):** a raid-warning line and a sound when a weapon has no poison: entering a dungeon, right after a fight, and when a poison is about to run out. Off in Settings if you don't want it.
+- **Poison alarm (WoW Forever rogues, level 20+):** a raid-warning line and a sound when a weapon has no poison: entering a dungeon, right after a fight, and when a poison is about to run out. Off in Settings if you don't want it; it also stays quiet when the Action bars part is off.
 
 ## Gear
 

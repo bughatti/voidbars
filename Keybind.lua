@@ -220,7 +220,8 @@ function VB:IsKeybindMode() return active end
 
 local guard = CreateFrame("Frame")
 guard:RegisterEvent("PLAYER_REGEN_DISABLED")
-guard:SetScript("OnEvent", function()
+guard:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if active then
         VB:SetKeybindMode(false)
         VB:Print("keybind mode closed for combat.")

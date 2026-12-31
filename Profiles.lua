@@ -340,7 +340,10 @@ end
 
 local publisher = CreateFrame("Frame")
 publisher:RegisterEvent("PLAYER_LOGOUT")
-publisher:SetScript("OnEvent", function() VB:PublishLayout() end)
+publisher:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then return end   -- (no bars this session: nothing new to share)
+    VB:PublishLayout()
+end)
 
 ----------------------------------------------------------------------
 -- Layout per specialization (option, off by default): each spec keeps its own
@@ -388,7 +391,8 @@ local specWatch = CreateFrame("Frame")
 for _, e in ipairs({ "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }) do
     pcall(specWatch.RegisterEvent, specWatch, e)
 end
-specWatch:SetScript("OnEvent", function(_, event, unit)
+specWatch:SetScript("OnEvent", function(self, event, unit)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if event == "PLAYER_SPECIALIZATION_CHANGED" and unit and unit ~= "player" then return end
     if not VB.bars or not VB.bars.bar1 then return end   -- not set up yet (TakeOver checks)
     C_Timer.After(0.5, function()

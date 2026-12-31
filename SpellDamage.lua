@@ -84,4 +84,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-ev:SetScript("OnEvent", function() C_Timer.After(1, Record) end)
+ev:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
+    C_Timer.After(1, Record)
+end)

@@ -125,7 +125,8 @@ function P.Message(r)
 end
 
 function P.Enabled()
-    return VB:Get("poisonAlarm") ~= false and isRogue()
+    -- part of Action bars (consumables, like the sigil; audit 12-30: it warned players who had switched that part off)
+    return not VB.BarsOff() and VB:Get("poisonAlarm") ~= false and isRogue()
 end
 
 local function warn(text)
@@ -197,7 +198,8 @@ end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
-f:SetScript("OnEvent", function(_, ev)
+f:SetScript("OnEvent", function(self, ev)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if ev == "PLAYER_REGEN_ENABLED" then
         -- the fight is over: the moment you can coat a weapon (1 s, so a chain pull that starts at once stays quiet)
         C_Timer.After(1, function() if not InCombatLockdown() then P.Check("after") end end)
@@ -205,13 +207,17 @@ f:SetScript("OnEvent", function(_, ev)
         C_Timer.After(3, function() if not InCombatLockdown() then P.Check("enter") end end)
     end
 end)
-C_Timer.NewTicker(10, function()
+local t10
+t10 = C_Timer.NewTicker(10, function()
+    if VB.BarsOff() then t10:Cancel() return end   -- (Action bars off: runs nothing, audit 12-30)
     if not InCombatLockdown() and inInstance() then P.Check("tick") end
 end)
 -- In a fight (the user 12-25: coatings CAN go on mid-fight on Forever; "I don't know about speaking, like it could
 -- flash"): no sound, no raid-warning line. When a hand goes bare (or comes back), the sigil redraws: it shows that
 -- hand's coating with the click that puts it on, and its ring pulses. Out of a fight everything above is unchanged.
-C_Timer.NewTicker(2, function()
+local t2
+t2 = C_Timer.NewTicker(2, function()
+    if VB.BarsOff() then t2:Cancel() return end   -- (Action bars off: runs nothing, audit 12-30)
     if not InCombatLockdown() or not P.Enabled() then P.fightMiss = nil return end
     local miss = P.Message(P.Read())
     if miss ~= P.fightMiss then

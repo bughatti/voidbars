@@ -170,7 +170,8 @@ end
 ev:RegisterUnitEvent("UNIT_PET", "player")
 ev:RegisterUnitEvent("UNIT_FLAGS", "pet")
 ev:RegisterUnitEvent("UNIT_AURA", "pet")
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", function(self, event)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if event:find("SHAPESHIFT") then
         UpdateList(VB.stanceButtons)
         if event == "UPDATE_SHAPESHIFT_FORMS" then

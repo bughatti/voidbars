@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.2.1] — 2026-12-30
+
+- **A part you switch off now runs nothing at all.** With Action bars off (Home), none of its pieces keep working in the background any more: the pet, stance and world-marker bars, the button updates, the suggested-layout and per-spec layout watchers, the damage recorder and the riding-gear check (it still puts back any riding gear it swapped on before, then stops). Less work for your PC when you only use, say, the rotation key.
+- **The poison alarm belongs to Action bars now** (it's about your consumables, like the sigil): with that part off it stays quiet. With Action bars on, nothing changes.
+
 ## [2.2.0] — 2026-12-30
 
 - **A clear switch for the consumables sigil:** "Show the consumables sigil" (Esc > Options > AddOns > VoidBars, was "Show the Reminder bar") and the same checkbox on the Consumables tab, under Look. Untick it to hide the sigil; your action bars stay.

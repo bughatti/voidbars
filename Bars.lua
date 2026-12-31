@@ -768,7 +768,8 @@ end
 -- usable. (Handles and the lock button are plain frames, fine to hide in combat.)
 local moveGuard = CreateFrame("Frame")
 moveGuard:RegisterEvent("PLAYER_REGEN_DISABLED")
-moveGuard:SetScript("OnEvent", function()
+moveGuard:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if not VB.unlocked then return end
     VB.unlocked = false
     for _, bar in ipairs(VB.bars) do
@@ -795,7 +796,8 @@ local overrideWatch = CreateFrame("Frame")
 for _, e in ipairs({ "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_VEHICLE_ACTIONBAR", "UPDATE_BONUS_ACTIONBAR" }) do
     pcall(overrideWatch.RegisterEvent, overrideWatch, e)
 end
-overrideWatch:SetScript("OnEvent", function()
+overrideWatch:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if VB.bars and VB.bars.bar1 then
         VB:RunOutOfCombat("visibility", function() VB:ApplyVisibility(); VB:Recheck() end)
     end

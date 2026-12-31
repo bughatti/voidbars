@@ -10,6 +10,9 @@
 ----------------------------------------------------------------------
 local ADDON, VB = ...
 _G.VoidBars = VB
+-- the Action bars part is off this session (Parts.lua decides it after the bar files load, before any event fires:
+-- check it inside handlers and timers, not at file load)
+function VB.BarsOff() return VB.partRunning ~= nil and VB.partRunning.bars == false end
 
 -- Blizzard's eight action bars. `page` is the fixed 12-slot block each bar
 -- uses (slots (page-1)*12+1 .. page*12), so taking a bar over keeps every

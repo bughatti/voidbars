@@ -141,7 +141,10 @@ local usable = CreateFrame("Frame")
 for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "PLAYER_ENTERING_WORLD" }) do
     usable:RegisterEvent(e)
 end
-usable:SetScript("OnEvent", function() VB:UpdateMarkerUsable() end)
+usable:SetScript("OnEvent", function(self)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
+    VB:UpdateMarkerUsable()
+end)
 
 -- First time the bar exists: one row, placed where the old VoidMarkers bar was.
 function VB:InitMarkersConfig(def)

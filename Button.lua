@@ -485,7 +485,8 @@ for _, e in ipairs({
 }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
+ev:SetScript("OnEvent", function(self, event, a1, a2, a3)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     if event == "ACTIONBAR_SLOT_CHANGED" then
         if a1 == 0 or a1 == nil then QueueFull() else ForSlot(a1, "UpdateAll") end
     elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "LOSS_OF_CONTROL_ADDED"

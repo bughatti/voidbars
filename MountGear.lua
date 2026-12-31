@@ -251,7 +251,10 @@ function M:Tick()
     -- riding gear belongs to the Action bars part: off, no new swaps, but pieces swapped before still go back (a reload
     -- while riding with the part just turned off left the riding gear on; Codex Sol 12-21)
     local barsOff = VB.partRunning and VB.partRunning.bars == false
-    if barsOff and not next(db()) then return end
+    if barsOff and not next(db()) then
+        if M.ticker then M.ticker:Cancel(); M.ticker = nil end   -- nothing to put back: stop ticking (audit 12-30)
+        return
+    end
     if VoidBarsCharDB._dbgMount then VoidBarsCharDB._dbgMount, VoidBarsCharDB._dbgMountOn = nil, nil end   -- 11-22 debug log
     local on = not barsOff and VB:Get("mountGear") ~= false
     -- never in a battleground or arena (the user, 12-15: "we need to disable the riding speed swap in bgs"): your PvP
@@ -300,13 +303,14 @@ function M:ForgetAdded()
 end
 
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(0.5, function() M:Tick() end)
+    M.ticker = C_Timer.NewTicker(0.5, function() M:Tick() end)
 end
 
 -- a riding piece seen going on is "landed": it's never put on again this ride (you took it off yourself)
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-ev:SetScript("OnEvent", function(_, _, slot)
+ev:SetScript("OnEvent", function(self, _, slot)
+    if VB.BarsOff() then self:UnregisterAllEvents() return end   -- (Action bars off: runs nothing, audit 12-30)
     local s = slot and VoidBarsCharDB and VoidBarsCharDB.mountSaved and VoidBarsCharDB.mountSaved[slot]
     if s and GetInventoryItemID("player", slot) == s.put then s.landed = true end
 end)
