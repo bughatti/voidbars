@@ -79,21 +79,8 @@ if not VoidUI.SetFont then
         fontString:SetFont(self.media.font, size or 11, flags or "")
     end
 end
-if not VoidUI.CreateBackdrop then
-    function VoidUI:CreateBackdrop(frame, r, g, b, a, br, bg, bb, ba)
-        if not frame.SetBackdrop then
-            Mixin(frame, BackdropTemplateMixin)
-            frame:HookScript("OnSizeChanged", frame.OnBackdropSizeChanged)
-        end
-        frame:SetBackdrop({
-            bgFile   = self.media.texture,
-            edgeFile = self.media.texture,
-            edgeSize = VoidPX(),
-        })
-        frame:SetBackdropColor(r or 0.05, g or 0.05, b or 0.07, a or 0.95)
-        frame:SetBackdropBorderColor(br or 0, bg or 0.78, bb or 1, ba or 0.7)
-    end
-end
+-- (the old VoidUI:CreateBackdrop shim is gone, 2027-01-01: the gear screens draw with the kit, VB.Kit; addons that
+-- still call it carry their own copy)
 
 function VoidGear:Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fd6ff[VoidBars]|r " .. tostring(msg))

@@ -417,25 +417,16 @@ P._FillBestForTest = FillBest   -- tools/cmd/vgear-plan-test
 ----------------------------------------------------------------------
 local bar
 local function Btn(parent, label, w, x, tipText, fn)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(w, 20)
+    local b = VB.Kit.Button(parent, label, w, function() fn(); Refresh() end)   -- the kit's pill (2027-01-01: one look)
+    b:SetHeight(20)
     b:SetPoint("TOPLEFT", x, 0)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bg:SetColorTexture(0.1, 0.1, 0.12, 1)
-    b.text = b:CreateFontString(nil, "OVERLAY")
-    b.text:SetFont(FONT, 10, "OUTLINE")
-    b.text:SetPoint("CENTER")
-    b.text:SetText(label)
-    b:SetScript("OnEnter", function(self)
-        self.bg:SetColorTexture(0, 0.3, 0.45, 1)
+    b:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText(label, 1, 1, 1)
         GameTooltip:AddLine(tipText, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function(self) self.bg:SetColorTexture(0.1, 0.1, 0.12, 1); GameTooltip:Hide() end)
-    b:SetScript("OnClick", function() fn(); Refresh() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
 
@@ -490,8 +481,8 @@ local function Build(panel)
     local pick = Btn(bar, "Plans", 180, 0, "Pick one of your plans, or start one from what you wear or from the best you can get.", function() end)
     pick.text:ClearAllPoints(); pick.text:SetPoint("LEFT", 6, 0); pick.text:SetPoint("RIGHT", -16, 0)
     pick.text:SetJustifyH("LEFT"); pick.text:SetWordWrap(false)
-    local arrow = pick:CreateFontString(nil, "OVERLAY"); arrow:SetFont(FONT, 10, "OUTLINE")
-    arrow:SetPoint("RIGHT", -5, 0); arrow:SetText("v")
+    local arrow = pick:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    arrow:SetPoint("RIGHT", -5, 0); arrow:SetText(VB.Kit.ARROW_DOWN)
     bar.name = pick.text
     local function newPlan(name)
         local db = DB()
@@ -580,11 +571,10 @@ local function QualityColor(link)
 end
 
 local function MakeSquare(parent, slot)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, parent)
     b:SetSize(SQ, SQ)
     b.slot = slot
-    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    b:SetBackdropColor(0.03, 0.03, 0.05, 1)
+    VB.Kit.Box(b, VB.Kit.FIELD, VB.Kit.EDGE, 4)   -- the kit's box; the rim takes the item's quality colour
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -689,9 +679,10 @@ local function BuildDoll(panel)
     end
     m:SetPoint("TOPLEFT", modelX, 0)
     m:SetSize(modelW, colH)
-    local mbg = doll:CreateTexture(nil, "BACKGROUND")
+    local mbg = CreateFrame("Frame", nil, doll)   -- the model's card: the kit's box, under the model
     mbg:SetPoint("TOPLEFT", m, -2, 2); mbg:SetPoint("BOTTOMRIGHT", m, 2, -2)
-    mbg:SetColorTexture(0.07, 0.07, 0.1, 1)
+    mbg:SetFrameLevel(math.max(0, m:GetFrameLevel() - 1))
+    VB.Kit.Box(mbg, VB.Kit.CARD, VB.Kit.EDGE, 8)
     doll.model = m
     -- Plan / Worn: the model in the plan, or exactly as you are now (the user, 12-21: "the char is not me")
     local sw = CreateFrame("Button", nil, doll)
@@ -783,7 +774,8 @@ function P.ShowDoll(panel, scroll, shown)
         if link then
             b.icon:SetTexture(C_Item.GetItemIconByID(IdOf(link)) or EmptyIcon(slot))
             b.icon:SetDesaturated(false); b.icon:SetAlpha(1)
-            b:SetBackdropBorderColor(QualityColor(link))
+            local qr, qg, qb = QualityColor(link)
+            VB.Kit.Recolor(b, nil, { qr, qg, qb, 1 })
             local d = r.diff or 0
             b.diff:SetText(math.abs(d) < 0.5 and "" or ((d > 0 and GREEN .. "+" or RED) .. Num(d) .. "|r"))
             b.dot:SetShown(r.state ~= "worn")
@@ -791,7 +783,7 @@ function P.ShowDoll(panel, scroll, shown)
         else
             b.icon:SetTexture(EmptyIcon(slot))
             b.icon:SetDesaturated(true); b.icon:SetAlpha(r and 0.7 or 0.35)
-            b:SetBackdropBorderColor(0.22, 0.24, 0.29, 1)
+            VB.Kit.Recolor(b, nil, VB.Kit.EDGE)
             b.diff:SetText(r and r.twoHand and (GREY .. "2H|r") or "")
             b.dot:Hide()
         end

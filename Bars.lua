@@ -749,12 +749,10 @@ function VB:SetUnlocked(on)
         bar:SetAlpha(1)
     end
     if not self.lockButton then
-        local b = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
-        b:SetSize(160, 28)
+        local b = VB.Kit.Button(UIParent, "Lock VoidBars", 160, function() VB:SetUnlocked(false) end)   -- the kit's pill
+        b:SetHeight(28)
         b:SetPoint("TOP", 0, -120)
-        b:SetText("Lock VoidBars")
         b:SetFrameStrata("DIALOG")
-        b:SetScript("OnClick", function() VB:SetUnlocked(false) end)
         self.lockButton = b
     end
     self.lockButton:SetShown(self.unlocked)

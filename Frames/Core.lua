@@ -379,7 +379,8 @@ end
 ----------------------------------------------------------------------
 local function BuildOptions()
     if not (Settings and Settings.RegisterVerticalLayoutSubcategory and VB.optionsCategory) or VF.optionsCategory then return end
-    local category, layout = Settings.RegisterVerticalLayoutSubcategory(VB.optionsCategory, "Party & raid frames")
+    -- the settings (not in the list); the page under VoidBars is the kit's (K.OptionsPage, 2027-01-01)
+    local category, layout = Settings.RegisterVerticalLayoutCategory("VoidBars: party & raid frames")
 
     if CreateSettingsButtonInitializer and layout then
         layout:AddInitializer(CreateSettingsButtonInitializer("Click bindings",
@@ -423,7 +424,8 @@ local function BuildOptions()
     Check("hideBlizzard", "Hide Blizzard party and raid frames",
         "Hides Blizzard's own group frames so only these frames show. Turning this off brings them back after a /reload.")
 
-    VF.optionsCategory = category   -- a subcategory: shown under VoidBars, no separate addon entry or hub button
+    VF.optionsCategory = category   -- the settings: the window's Party & raid tab reads them
+    VF.optionsPage = VB.Kit.OptionsPage("Party & raid frames", category, "Party & raid frames", VB.optionsCategory)
 end
 
 function VF:OpenOptions() VB:OpenWindow("frames") end   -- the VoidBars window's Party frames tab

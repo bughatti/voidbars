@@ -100,37 +100,25 @@ end
 ----------------------------------------------------------------------
 -- Helper: themed button
 ----------------------------------------------------------------------
+-- The kit's pill (K.Button's look: K.ROW fill, icy rim, brighter on hover) on a button made elsewhere: SparesUI's
+-- secure button can't come from K.Button (2027-01-01: one look, the kit)
 local function StyleButton(btn, w, h, label)
-    local P = VoidUI.palette
-    local aR, aG, aB = P.accent[1], P.accent[2], P.accent[3]
+    local K = VB.Kit
     btn:SetSize(w, h)
-    btn:SetBackdrop({
-        bgFile   = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = VoidPX(),
-    })
-    btn:SetBackdropColor(0.10, 0.12, 0.15, 1)
-    btn:SetBackdropBorderColor(aR, aG, aB, 0.6)
-    local text = btn:CreateFontString(nil, "OVERLAY")
-    VoidUI:SetFont(text, 10, "OUTLINE")
+    K.Box(btn, K.ROW, { K.A[1], K.A[2], K.A[3], 0.55 }, 8)
+    local text = K.Text(btn, "GameFontHighlightSmall", label)
     text:SetPoint("CENTER")
-    text:SetText(label)
     btn._text = text
-    btn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(0.18, 0.22, 0.28, 1)
-        self:SetBackdropBorderColor(aR, aG, aB, 1)
-    end)
-    btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.10, 0.12, 0.15, 1)
-        self:SetBackdropBorderColor(aR, aG, aB, 0.6)
-    end)
+    btn:SetScript("OnEnter", function(self) K.Recolor(self, nil, { K.A[1], K.A[2], K.A[3], 1 }) end)
+    btn:SetScript("OnLeave", function(self) K.Recolor(self, nil, { K.A[1], K.A[2], K.A[3], 0.55 }) end)
     return btn
 end
 VoidGear.StyleButton = StyleButton   -- SparesUI's buttons (one of them secure, so made elsewhere)
 
 local function MakeButton(parent, w, h, label, onClick)
-    local btn = StyleButton(CreateFrame("Button", nil, parent, "BackdropTemplate"), w, h, label)
-    if onClick then btn:SetScript("OnClick", onClick) end
+    local btn = VB.Kit.Button(parent, label, w, onClick)   -- the kit's pill
+    btn:SetHeight(h)
+    btn._text = btn.text
     return btn
 end
 
@@ -138,32 +126,13 @@ end
 -- Tab button — toggles active tab
 ----------------------------------------------------------------------
 local function MakeTab(parent, key, label, onClick)
-    local P = VoidUI.palette
-    local aR, aG, aB = P.accent[1], P.accent[2], P.accent[3]
-    local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    tab:SetSize(86, 24)
-    tab:SetBackdrop({
-        bgFile   = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = VoidPX(),
-    })
-    local text = tab:CreateFontString(nil, "OVERLAY")
-    VoidUI:SetFont(text, 11, "OUTLINE")
-    text:SetPoint("CENTER")
-    text:SetText(label)
-    tab._text = text
+    local tab = VB.Kit.Tab(parent, 24)   -- the kit's tab (2027-01-01: one look)
+    tab._text = tab.text
     tab._key = key
 
     function tab:SetActive(active)
-        if active then
-            self:SetBackdropColor(aR * 0.3, aG * 0.3, aB * 0.3, 1)
-            self:SetBackdropBorderColor(aR, aG, aB, 1)
-            self._text:SetTextColor(aR, aG, aB)
-        else
-            self:SetBackdropColor(0.08, 0.09, 0.11, 1)
-            self:SetBackdropBorderColor(aR, aG, aB, 0.4)
-            self._text:SetTextColor(0.7, 0.7, 0.75)
-        end
+        self:Set(label, nil, active)
+        self:SetWidth(math.max(86, self:GetWidth()))
     end
 
     tab:SetScript("OnClick", function(self)
@@ -184,11 +153,10 @@ local TOP_COLS = { slot = 6, item = 106, itemW = 260, source = 374, youW = 88 }
 
 local function CreateTopRow(parent, idx)
     local P = VoidUI.palette
-    local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local K = VB.Kit
+    local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(TOP_ROW_H)
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture((idx % 2 == 0) and 0.08 or 0.05, 0.08, 0.08, 0.5)
+    K.Box(row, (idx % 2 == 0) and K.ROW or K.CARD, K.EDGE, 6)   -- a row: the kit's box
 
     local slotLbl = row:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(slotLbl, 10, "OUTLINE")
@@ -268,13 +236,10 @@ local function AcquireUpgradeRow(parent)
         end
     end
     local P = VoidUI.palette
-    local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local K = VB.Kit
+    local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(30)
-
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.06, 0.07, 0.09, 0.6)
-    row._bg = bg
+    K.Box(row, K.ROW, K.EDGE, 6)   -- a row: the kit's box
 
     -- Item icon button (tooltip)
     local iconBtn = CreateFrame("Button", nil, row)
@@ -602,7 +567,7 @@ end
 -- Build a scroll frame inside a tab content area
 ----------------------------------------------------------------------
 local function CreateScrollArea(parent)
-    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    local scroll = VB.Kit.Scroll(parent)   -- the kit's scroll box
     scroll:SetPoint("TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMRIGHT", -22, 0)
     local child = CreateFrame("Frame", nil, scroll)
@@ -614,7 +579,7 @@ local function CreateScrollArea(parent)
     local function syncWidth()
         child:SetWidth(math.max(1, scroll:GetWidth()))
     end
-    scroll:SetScript("OnSizeChanged", syncWidth)
+    scroll:HookScript("OnSizeChanged", syncWidth)   -- Hook: the kit scroll owns OnSizeChanged
     C_Timer.After(0, syncWidth)
 
     local empty = child:CreateFontString(nil, "OVERLAY")
@@ -904,20 +869,18 @@ local function BuildStatPriorityRow(parent)
     parent:UpdateSummary()
 
     -- "Show All Items" toggle (top-right of stat row)
-    local showAllBtn = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    showAllBtn:SetSize(22, 22)
-    showAllBtn:SetPoint("RIGHT", -130, 0)
+    local showAllBtn = VB.Kit.Check(parent, nil, function(_, on)   -- the kit's tick box; the label sits on its left
+        VoidBarsGearCharDB = VoidBarsGearCharDB or {}
+        VoidBarsGearCharDB.showAll = on and true or false
+        UI:Refresh()
+    end)
+    showAllBtn:SetPoint("RIGHT", -133, 0)
     showAllBtn:SetChecked(VoidBarsGearCharDB and VoidBarsGearCharDB.showAll or false)
     local saLbl = parent:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(saLbl, 10, "OUTLINE")
     saLbl:SetPoint("RIGHT", showAllBtn, "LEFT", -2, 0)
     saLbl:SetText("Show All Items")
     saLbl:SetTextColor(P.text[1], P.text[2], P.text[3])
-    showAllBtn:SetScript("OnClick", function(self)
-        VoidBarsGearCharDB = VoidBarsGearCharDB or {}
-        VoidBarsGearCharDB.showAll = self:GetChecked() and true or false
-        UI:Refresh()
-    end)
     showAllBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Show All Items")
@@ -1027,15 +990,9 @@ local function AcquireVaultSlot(parent)
     end
     local P = VoidUI.palette
     local aR, aG, aB = P.accent[1], P.accent[2], P.accent[3]
-    local card = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local card = CreateFrame("Frame", nil, parent)
     card:SetSize(640, VAULT_CARD_HEIGHT)
-    card:SetBackdrop({
-        bgFile   = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = VoidPX(),
-    })
-    card:SetBackdropColor(0.06, 0.07, 0.09, 0.9)
-    card:SetBackdropBorderColor(aR, aG, aB, 0.5)
+    VB.Kit.Box(card, VB.Kit.CARD, VB.Kit.EDGE, 8)   -- the kit's card
 
     local header = card:CreateFontString(nil, "OVERLAY")
     VoidUI:SetFont(header, 10, "OUTLINE")
@@ -1056,7 +1013,7 @@ local function AcquireVaultSlot(parent)
     card._summaryLbl = summaryLbl
 
     -- Inner scrollframe for the item pool — gives each slot its own slider
-    local inner = CreateFrame("ScrollFrame", nil, card, "UIPanelScrollFrameTemplate")
+    local inner = VB.Kit.Scroll(card, nil, 30)   -- the kit's scroll box (30 px a wheel notch)
     inner:SetPoint("TOPLEFT", 4, -VAULT_CARD_HEADER_H)
     inner:SetPoint("BOTTOMRIGHT", -26, 4)  -- leave room for the scrollbar
     local innerChild = CreateFrame("Frame", nil, inner)
@@ -1064,14 +1021,7 @@ local function AcquireVaultSlot(parent)
     inner:SetScrollChild(innerChild)
 
     -- Inner mousewheel scrolls only the inner; outer page scrolls when
-    -- mouse is OFF the inner. Standard nested-scroll pattern.
-    inner:EnableMouseWheel(true)
-    inner:SetScript("OnMouseWheel", function(self, delta)
-        local newScroll = self:GetVerticalScroll() - delta * 30
-        local max = self:GetVerticalScrollRange()
-        newScroll = math.max(0, math.min(max, newScroll))
-        self:SetVerticalScroll(newScroll)
-    end)
+    -- mouse is OFF the inner. Standard nested-scroll pattern. (The kit scroll's own wheel: 30 px a notch.)
 
     card._innerScroll = inner
     card._innerChild  = innerChild
@@ -1101,7 +1051,7 @@ local function BuildVaultTab(parent)
     parent._sub = sub
 
     -- Scrollable content
-    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    local scroll = VB.Kit.Scroll(parent)   -- the kit's scroll box
     scroll:SetPoint("TOPLEFT", 0, -42)
     scroll:SetPoint("BOTTOMRIGHT", -22, 0)
     local child = CreateFrame("Frame", nil, scroll)
@@ -1110,7 +1060,7 @@ local function BuildVaultTab(parent)
     parent._scrollChild = child
     parent._scroll = scroll
     local function syncWidth() child:SetWidth(math.max(1, scroll:GetWidth())) end
-    scroll:SetScript("OnSizeChanged", syncWidth)
+    scroll:HookScript("OnSizeChanged", syncWidth)   -- Hook: the kit scroll owns OnSizeChanged
     C_Timer.After(0, syncWidth)
 end
 
@@ -1378,9 +1328,7 @@ local function AcquirePrepRow(sc, i)
     if row then return row end
     row = CreateFrame("Frame", nil, sc)
     row:SetHeight(PREP_ROW_H)
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture((i % 2 == 0) and 0.08 or 0.05, 0.08, 0.08, 0.5)
+    VB.Kit.Box(row, (i % 2 == 0) and VB.Kit.ROW or VB.Kit.CARD, VB.Kit.EDGE, 6)   -- a row: the kit's box
     local P = VoidUI.palette
     row.slot = Text(row, 10, "OUTLINE")
     row.slot:SetPoint("LEFT", PREP_COLS.slot, 0)
@@ -1696,7 +1644,7 @@ local function BuildPanel()
     local P = VoidUI.palette
     local aR, aG, aB = P.accent[1], P.accent[2], P.accent[3]
 
-    panel = CreateFrame("Frame", "VoidGear_Panel", UIParent, "BackdropTemplate")
+    panel = CreateFrame("Frame", "VoidGear_Panel", UIParent)
     -- Restore saved size if any, else default
     local savedW = VoidBarsGearCharDB and VoidBarsGearCharDB.panelW or 740
     local savedH = VoidBarsGearCharDB and VoidBarsGearCharDB.panelH or 580
@@ -1718,8 +1666,8 @@ local function BuildPanel()
         panel:SetMaxResize(1400, 1000)
     end
     panel:SetClampedToScreen(true)
-    VoidUI:CreateBackdrop(panel, 0.08, 0.08, 0.10, 0.97)
-    panel:SetBackdropBorderColor(aR, aG, aB, 0.4)
+    -- the kit's window: rounded navy, icy rim + glow, title bar with the close cross (2027-01-01: one look)
+    VB.Kit.Window(panel, { title = "VoidBars Gear - Gear Planner" })
     panel:Hide()
     tinsert(UISpecialFrames, "VoidGear_Panel")
 
@@ -1756,46 +1704,21 @@ local function BuildPanel()
     end)
 
     -- Title bar
-    local titleBar = CreateFrame("Frame", nil, panel)
+    local titleBar = CreateFrame("Frame", nil, panel)   -- the drag handle over the kit's title bar (the cross stays clickable)
     titleBar:SetPoint("TOPLEFT", 0, 0)
-    titleBar:SetPoint("TOPRIGHT", 0, 0)
+    titleBar:SetPoint("TOPRIGHT", -34, 0)
     titleBar:SetHeight(28)
     titleBar:EnableMouse(true)
     titleBar:RegisterForDrag("LeftButton")
     titleBar:SetScript("OnDragStart", function() panel:StartMoving() end)
     titleBar:SetScript("OnDragStop", function() panel:StopMovingOrSizing() end)
     ns.Move(panel, { db = function() return VoidBarsGearDB end, key = "panel", handle = titleBar })   -- drag + kept after a restart (VoidMove.lua)
-    local tbBg = titleBar:CreateTexture(nil, "BACKGROUND")
-    tbBg:SetAllPoints()
-    tbBg:SetColorTexture(0.06, 0.06, 0.08, 1)
-    local tbAccent = titleBar:CreateTexture(nil, "BORDER")
-    tbAccent:SetPoint("BOTTOMLEFT")
-    tbAccent:SetPoint("BOTTOMRIGHT")
-    tbAccent:SetHeight(1)
-    tbAccent:SetColorTexture(aR, aG, aB, 0.6)
-    local title = titleBar:CreateFontString(nil, "OVERLAY")
-    VoidUI:SetFont(title, 13, "OUTLINE")
-    title:SetTextColor(aR, aG, aB)
-    title:SetPoint("LEFT", 12, 0)
-    title:SetText("VoidBars Gear - Gear Planner")
 
-    local closeBtn = CreateFrame("Button", nil, titleBar)
-    closeBtn:SetSize(22, 22)
-    closeBtn:SetPoint("RIGHT", -6, 0)
-    local closeText = closeBtn:CreateFontString(nil, "OVERLAY")
-    VoidUI:SetFont(closeText, 14, "OUTLINE")
-    closeText:SetPoint("CENTER")
-    closeText:SetText("|cffff5555x|r")
-    closeBtn:SetScript("OnClick", function() panel:Hide() end)
-
-    -- Tab bar (under title)
+    -- Tab bar (under the title bar)
     local tabBar = CreateFrame("Frame", nil, panel)
-    tabBar:SetPoint("TOPLEFT", 0, -28)
-    tabBar:SetPoint("TOPRIGHT", 0, -28)
+    tabBar:SetPoint("TOPLEFT", 0, -panel.top)
+    tabBar:SetPoint("TOPRIGHT", 0, -panel.top)
     tabBar:SetHeight(28)
-    local tabBarBg = tabBar:CreateTexture(nil, "BACKGROUND")
-    tabBarBg:SetAllPoints()
-    tabBarBg:SetColorTexture(0.04, 0.04, 0.06, 1)
 
     local tabDefs = {
         { key = "top",   label = "Top" },
@@ -1834,15 +1757,15 @@ local function BuildPanel()
 
     -- Stat priority row (under tab bar)
     local statRow = CreateFrame("Frame", nil, panel)
-    statRow:SetPoint("TOPLEFT", 0, -56)
-    statRow:SetPoint("TOPRIGHT", 0, -56)
+    statRow:SetPoint("TOPLEFT", 0, -60)
+    statRow:SetPoint("TOPRIGHT", 0, -60)
     statRow:SetHeight(28)
     BuildStatPriorityRow(statRow)
     panel._statRow = statRow
 
     -- Content area (below stat row)
     local content = CreateFrame("Frame", nil, panel)
-    content:SetPoint("TOPLEFT", 8, -86)
+    content:SetPoint("TOPLEFT", 8, -90)
     content:SetPoint("BOTTOMRIGHT", -8, 22)
     panel._content = content
 

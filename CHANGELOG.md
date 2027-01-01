@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.3.0] — 2027-01-01
+
+- **One look everywhere:** the gear window, the rotation key options and its test window, each bar's settings, the keybind banner and the consumables menu have the same rounded navy Void look now.
+- **Esc > Options > AddOns > VoidBars** (and its Party & raid frames, Nameplates and Rotation key pages) is drawn in the Void look too, not with Blizzard's tick boxes and sliders.
+
 ## [2.2.3] — 2026-12-31
 
 - **Ground spells land at your mouse again after a relog.** When the game reloaded your macros at login, VoidBars no longer recognized its own "@Blizzard" / "@Flamestrike" macros, so a level-up layout change or a relog left the plain spell (with the green circle) on the button. They are recognized again, and the buttons switch back by themselves.

@@ -253,7 +253,8 @@ end
 ----------------------------------------------------------------------
 local function BuildOptions()
     if not (Settings and Settings.RegisterVerticalLayoutSubcategory and VB.optionsCategory) or VP.optionsCategory then return end
-    local category, layout = Settings.RegisterVerticalLayoutSubcategory(VB.optionsCategory, "Nameplates")
+    -- the settings (not in the list); the page under VoidBars is the kit's (K.OptionsPage, 2027-01-01)
+    local category, layout = Settings.RegisterVerticalLayoutCategory("VoidBars: nameplates")
     local function Button(name, text, onClick, tip)
         if CreateSettingsButtonInitializer then
             layout:AddInitializer(CreateSettingsButtonInitializer(name, text, onClick, tip, true))
@@ -392,7 +393,8 @@ local function BuildOptions()
             "Every nameplate setting back to its default. Saved profiles are kept.")
     end
 
-    VP.optionsCategory = category   -- a subcategory: shown under VoidBars, no separate addon entry or hub button
+    VP.optionsCategory = category   -- the settings: the window's Nameplates tab reads them
+    VP.optionsPage = VB.Kit.OptionsPage("Nameplates", category, "Nameplates", VB.optionsCategory)
 end
 
 function VP:OpenOptions() VB:OpenWindow("plates") end   -- the VoidBars window's Nameplates tab

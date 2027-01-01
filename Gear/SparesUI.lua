@@ -188,7 +188,7 @@ function SUI:BuildButtons(parent)
     end)
     holder:SetScript("OnUpdate", placeDE)   -- follows the panel when it's dragged
 
-    deBtn = CreateFrame("Button", "VoidGearDisenchantButton", UIParent, "SecureActionButtonTemplate, BackdropTemplate")
+    deBtn = CreateFrame("Button", "VoidGearDisenchantButton", UIParent, "SecureActionButtonTemplate, BackdropTemplate")   -- kit:keep secure button: its template stays as is; drawn by the kit (StyleButton)
     VoidGear.StyleButton(deBtn, 190, 22, "Disenchant next")
     deBtn:RegisterForClicks("LeftButtonUp")
     deBtn:SetAttribute("useOnKeyDown", false)
@@ -219,12 +219,12 @@ function SUI:BuildButtons(parent)
     end)
     deBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-    bankBtn = VoidGear.StyleButton(CreateFrame("Button", nil, parent, "BackdropTemplate"), 170, 22, "Take from bank")
+    bankBtn = VoidGear.StyleButton(CreateFrame("Button", nil, parent), 170, 22, "Take from bank")   -- the kit's pill
     bankBtn:SetPoint("LEFT", holder, "RIGHT", 6, 0)
     bankBtn:SetScript("OnClick", takeFromBank)
     bankBtn:Hide()
 
-    sendBtn = VoidGear.StyleButton(CreateFrame("Button", nil, parent, "BackdropTemplate"), 230, 22, "Put in warband bank")
+    sendBtn = VoidGear.StyleButton(CreateFrame("Button", nil, parent), 230, 22, "Put in warband bank")   -- the kit's pill
     sendBtn:SetScript("OnClick", putInWarband)
     sendBtn:Hide()
 
@@ -323,13 +323,13 @@ function SUI:Build(parent)
 
     SUI:BuildButtons(parent)
 
-    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    local scroll = VB.Kit.Scroll(parent)   -- the kit's scroll box
     scroll:SetPoint("TOPLEFT", 0, -88)
     scroll:SetPoint("BOTTOMRIGHT", -22, 0)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(1, 1)
     scroll:SetScrollChild(child)
-    scroll:SetScript("OnSizeChanged", function(self) child:SetWidth(math.max(1, self:GetWidth())) end)
+    scroll:HookScript("OnSizeChanged", function(self) child:SetWidth(math.max(1, self:GetWidth())) end)
     C_Timer.After(0, function() child:SetWidth(math.max(1, scroll:GetWidth())) end)
     parent._scroll, parent._child, parent._rows = scroll, child, {}
 end

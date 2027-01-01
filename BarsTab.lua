@@ -130,7 +130,7 @@ local function eachBar(host)
 end
 
 local function settings(host)
-    local blocks = K.FromBlizzardSettings("VoidBars", "Bars")
+    local blocks = VB.settingsCategory and K.FromBlizzardSettings(VB.settingsCategory, "Bars")
     -- "Bar settings" opens the old per-bar window: here "Each bar" is that (laptop test 12-20)
     for _, b in ipairs(blocks or {}) do
         for i = #b.items, 1, -1 do if b.items[i][2] == "Bar settings" then table.remove(b.items, i) end end

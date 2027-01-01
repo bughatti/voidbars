@@ -138,12 +138,10 @@ local function Label(parent, text, template)
 end
 
 local function Check(parent, text, y, onClick)
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetPoint("TOPLEFT", PAD - 4, y)
-    cb:SetSize(26, 26)
-    local fs = Label(parent, text)
-    fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-    cb:SetScript("OnClick", function(self) onClick(self:GetChecked() and true or false) end)
+    local cb = VB.Kit.Check(parent, text, function(_, on) onClick(on and true or false) end)
+    cb:SetPoint("TOPLEFT", PAD + 1, y - 5)
+    cb.label:SetFontObject("GameFontHighlight")
+    cb:SetHitRectInsets(0, -(cb.label:GetStringWidth() + 8), 0, 0)
     return cb
 end
 
@@ -186,13 +184,12 @@ end
 local Refresh
 
 local function Build()
-    win = CreateFrame("Frame", "VoidBarsBarSettings", UIParent, "BackdropTemplate")
+    local K = VB.Kit
+    win = CreateFrame("Frame", "VoidBarsBarSettings", UIParent)
     win:SetSize(W, 372)
     win:SetPoint("TOP", 0, -170)   -- below move mode's "Lock VoidBars" button (TOP -120)
     win:SetFrameStrata("DIALOG")
-    win:SetBackdrop({ bgFile = VB.TEX, edgeFile = VB.TEX, edgeSize = VoidPX() })
-    win:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-    win:SetBackdropBorderColor(VB.COLOR.accent:GetRGB())
+    K.Window(win, { title = "" })   -- the kit's window (2027-01-01: one look); the title = the bar's name
     win:EnableMouse(true)
     win:SetMovable(true)
     win:SetClampedToScreen(true)
@@ -202,19 +199,12 @@ local function Build()
     ns.Move(win, { db = function() return VoidBarsDB end, key = "barSettings" })   -- drag + kept after a restart (VoidMove.lua)
     tinsert(UISpecialFrames, "VoidBarsBarSettings")   -- Esc closes it
 
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-
-    -- bar picker: < Name >
-    local prev = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    prev:SetSize(26, 22)
-    prev:SetPoint("TOPLEFT", PAD, -14)
-    prev:SetText("<")
-    local nextB = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    nextB:SetSize(26, 22)
-    nextB:SetPoint("TOPRIGHT", -36, -14)
-    nextB:SetText(">")
-    win.title = Label(win, "", "GameFontNormalLarge")
+    -- bar picker: < Name > in the title bar (the name is the window's title)
+    local prev = K.Button(win, "<", 26)
+    prev:SetPoint("TOPLEFT", 8, -5)
+    local nextB = K.Button(win, ">", 26)
+    nextB:SetPoint("TOPRIGHT", win.close, "TOPLEFT", -4, -1)
+    win.title:ClearAllPoints()
     win.title:SetPoint("LEFT", prev, "RIGHT", 8, 0)
     win.title:SetPoint("RIGHT", nextB, "LEFT", -8, 0)
     win.title:SetJustifyH("CENTER")
@@ -261,8 +251,7 @@ local function Build()
     -- show rule: click to cycle; "Custom" opens a box for macro conditions
     local ruleLabel = Label(win, "Show")
     ruleLabel:SetPoint("TOPLEFT", PAD, y - 4)
-    win.rule = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    win.rule:SetSize(W - PAD * 2 - 112, 22)
+    win.rule = K.Button(win, "", W - PAD * 2 - 112)
     win.rule:SetPoint("TOPLEFT", PAD + 112, y)
     win.rule:SetScript("OnClick", function()
         local cfg = VB:BarConfig(current.def.key)
@@ -273,10 +262,13 @@ local function Build()
         Refresh()
     end)
     y = y - 30
-    win.custom = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
+    win.custom = CreateFrame("EditBox", nil, win)
     win.custom:SetSize(W - PAD * 2 - 8, 22)
     win.custom:SetPoint("TOPLEFT", PAD + 6, y)
     win.custom:SetAutoFocus(false)
+    win.custom:SetFontObject("ChatFontNormal")
+    win.custom:SetTextInsets(6, 6, 0, 0)
+    K.Field(win.custom, 6)
     win.custom:SetScript("OnEnterPressed", function(self)
         local text = strtrim(self:GetText() or "")
         local cfg = VB:BarConfig(current.def.key)
@@ -321,7 +313,7 @@ Refresh = function()
 
     local rule = cfg.show or "always"
     for _, r in ipairs(VB.SHOW_RULES) do
-        if r.value == rule then win.rule:SetText(r.label) end
+        if r.value == rule then win.rule:SetLabel(r.label) end
     end
     local custom = rule == "custom"
     win.custom:SetShown(custom)

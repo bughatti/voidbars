@@ -228,8 +228,12 @@ function VB:BuildOptions()
         SmartRefresh()
     end, "Items you Shift+right-clicked off a smart bar come back.")
 
-    Settings.RegisterAddOnCategory(category)
-    VB.optionsCategory = category
+    -- the settings live in this category, which is not in the list; Esc -> Options -> AddOns -> VoidBars is the kit's
+    -- page of them (2027-01-01: that page still had Blizzard's tick boxes and sliders). The window's Bars tab reads
+    -- VB.settingsCategory; the parts' pages sit under VB.optionsCategory.
+    VB.settingsCategory = category
+    VB.optionsCategory = VB.Kit.OptionsPage("VoidBars", category, "Bars") or category
+    if VB.optionsCategory == category then Settings.RegisterAddOnCategory(category) end
 
     -- VoidHub entry (VoidBars has no minimap button of its own).
     -- Left-click: this panel. Right-click: quick menu (suggested keys, move, options).

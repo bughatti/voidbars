@@ -714,19 +714,26 @@ function F.TopWeights(w)
     return #out > 0 and table.concat(out, " > ") or "?"
 end
 
+-- a tab: the kit's (K.Tab), fixed width so the row keeps its places; picked = lit (2027-01-01: one look)
+local function KitTab(parent, label, w, h)
+    local t = VB.Kit.Tab(parent, h)
+    function t:SetPicked(on)
+        local shown = self:IsShown()   -- K.Tab's Set shows the tab: a hidden one (the sets row) stays hidden
+        self:Set(label, nil, on)
+        self:SetShown(shown)
+        self:SetWidth(w)
+        self.text:ClearAllPoints(); self.text:SetPoint("CENTER")
+    end
+    t:SetPicked(false)
+    return t
+end
+
 local function MakeTab(key, label, x)
-    local t = CreateFrame("Button", nil, panel)
-    t:SetSize(120, 22)
+    local t = KitTab(panel, label, 120, 22)
     t:SetPoint("TOPLEFT", x, -34)
-    t.bg = t:CreateTexture(nil, "BACKGROUND")
-    t.bg:SetAllPoints()
-    t.text = t:CreateFontString(nil, "OVERLAY")
-    t.text:SetFont(FONT, 11, "OUTLINE")
-    t.text:SetPoint("CENTER")
-    t.text:SetText(label)
     t:SetScript("OnClick", function()
         current = key
-        for k, b in pairs(tabs) do b.bg:SetColorTexture(k == key and 0 or 0.12, k == key and 0.4 or 0.12, k == key and 0.6 or 0.14, 1) end
+        for k, b in pairs(tabs) do b:SetPicked(k == key) end
         F:Refresh()
     end)
     tabs[key] = t
@@ -735,7 +742,7 @@ end
 
 local function Build()
     if panel then return end
-    panel = CreateFrame("Frame", "VoidGearForeverPanel", UIParent, "BackdropTemplate")
+    panel = CreateFrame("Frame", "VoidGearForeverPanel", UIParent)
     panel:SetSize(680, 470)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")   -- above the Auction House window (it opened behind it, 2026-11-10)
@@ -747,23 +754,9 @@ local function Build()
     panel:SetScript("OnDragStart", panel.StartMoving)
     panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
     ns.Move(panel, { db = function() return VoidBarsGearDB end, key = "foreverPanel" })   -- drag + kept after a restart (VoidMove.lua)
-    panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = VoidPX() })
-    panel:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    panel:SetBackdropBorderColor(A[1], A[2], A[3], 0.7)
+    -- the kit's window: rounded navy, icy rim + glow, title bar with the close cross (2027-01-01: one look)
+    VB.Kit.Window(panel, { title = "VoidBars Gear - WoW Forever" })
     tinsert(UISpecialFrames, "VoidGearForeverPanel")
-
-    local title = panel:CreateFontString(nil, "OVERLAY")
-    title:SetFont(FONT, 14, "OUTLINE")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetTextColor(A[1], A[2], A[3])
-    title:SetText("VoidBars Gear - WoW Forever")
-    -- the same close button as the VoidBars window (MainWindow.lua; Build runs at first open, after every file loaded)
-    if VB and VB.CloseX then
-        VB:CloseX(panel, function() panel:Hide() end)
-    else
-        local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", 2, 2)
-    end
 
     tabs = {}
     MakeTab("gear", "Your gear", 12)
@@ -775,18 +768,11 @@ local function Build()
         local x = 14
         for _, t in ipairs(VG.ForeverSetsUI.TABS) do
             local key = t[1]
-            local b = CreateFrame("Button", nil, panel)
-            b:SetSize(96, 20)
+            local b = KitTab(panel, t[2], 96, 20)
             b:SetPoint("TOPLEFT", x, -62)
-            b.bg = b:CreateTexture(nil, "BACKGROUND")
-            b.bg:SetAllPoints()
-            b.text = b:CreateFontString(nil, "OVERLAY")
-            b.text:SetFont(FONT, 10, "OUTLINE")
-            b.text:SetPoint("CENTER")
-            b.text:SetText(t[2])
             b:SetScript("OnClick", function()
                 setsSub = key
-                for k, o in pairs(subTabs) do o.bg:SetColorTexture(k == key and 0 or 0.1, k == key and 0.3 or 0.1, k == key and 0.45 or 0.12, 1) end
+                for k, o in pairs(subTabs) do o:SetPicked(k == key) end
                 F:Refresh()
             end)
             b:Hide()
@@ -794,7 +780,7 @@ local function Build()
             x = x + 100
         end
         -- colors only: a click here would redraw before the list below exists (12-06: an empty panel, every tab)
-        for k, o in pairs(subTabs) do o.bg:SetColorTexture(k == setsSub and 0 or 0.1, k == setsSub and 0.3 or 0.1, k == setsSub and 0.45 or 0.12, 1) end
+        for k, o in pairs(subTabs) do o:SetPicked(k == setsSub) end
     end
 
     head = panel:CreateFontString(nil, "OVERLAY")
@@ -809,13 +795,13 @@ local function Build()
     note:SetJustifyH("LEFT")
     note:SetTextColor(0.6, 0.6, 0.65)
 
-    scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+    scroll = VB.Kit.Scroll(panel)   -- the kit's scroll box
     scroll:SetPoint("TOPLEFT", 10, -104)
     scroll:SetPoint("BOTTOMRIGHT", -30, 12)
     child = CreateFrame("Frame", nil, scroll)
     child:SetSize(620, 1)
     scroll:SetScrollChild(child)
-    scroll:SetScript("OnSizeChanged", function(_, w) child:SetWidth(w) end)
+    scroll:HookScript("OnSizeChanged", function(_, w) child:SetWidth(w) end)   -- Hook: the kit scroll owns OnSizeChanged
     rows = {}
     panel:Hide()
     tabs.gear:Click()

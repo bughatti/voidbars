@@ -3054,7 +3054,7 @@ end)
 -- attribute on the cast button — works in combat (hardware click + secure
 -- snippet manipulating a ref'd frame's attribute). NOT a held modifier.
 -- ---------------------------------------------------------------------------
-local toggle = CreateFrame("Button", "VoidSeqToggle", UIParent, "SecureHandlerBaseTemplate,UIPanelButtonTemplate")
+local toggle = CreateFrame("Button", "VoidSeqToggle", UIParent, "SecureHandlerBaseTemplate,UIPanelButtonTemplate")   -- kit:keep secure icon switch: template never changed (its art is hidden, the icon drawn over it)
 whenSecure(function()
 toggle:RegisterForClicks("AnyUp")
 SecureHandlerSetFrameRef(toggle, "seq", btn)
@@ -3148,14 +3148,14 @@ local function voidseq_onGCD()
 	return false
 end
 
-local pacer = CreateFrame("Frame", "VoidSeqPacer", UIParent, "BackdropTemplate")
+local pacer = CreateFrame("Frame", "VoidSeqPacer", UIParent, "BackdropTemplate")   -- kit:keep the GCD-ready glow edge (3 px status ring on an icon button, not a panel)
 -- MEDIUM (matching the toggle button), NOT HIGH -- HIGH made it float OVER full-
 -- screen panels like the Great Vault. Sit just above the button in the same strata.
 pacer:SetFrameStrata("MEDIUM")
 pacer:SetFrameLevel(toggle:GetFrameLevel() + 5)
 pacer:SetPoint("TOPLEFT", toggle, "TOPLEFT", -3, 3)
 pacer:SetPoint("BOTTOMRIGHT", toggle, "BOTTOMRIGHT", 3, -3)
-pacer:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 3 })
+pacer:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 3 })   -- kit:keep status ring (see above)
 pacer:SetBackdropBorderColor(0.25, 1.0, 0.4, 0)   -- green, hidden until ready
 pacer:Hide()
 
@@ -3213,7 +3213,7 @@ function VS.GetPacer() return not (VoidBarsSeqDB and VoidBarsSeqDB.pacer == fals
 -- ---------------------------------------------------------------------------
 local LIGHT_LINGER = 1.0
 local LIGHT_COLOR = { 1, 0.82, 0 }   -- gold until the player picks one
-local light = CreateFrame("Frame", "VoidSeqKeyLight", UIParent, "BackdropTemplate")
+local light = CreateFrame("Frame", "VoidSeqKeyLight", UIParent, "BackdropTemplate")   -- kit:keep the key-press ring (a status edge on an icon button, not a panel)
 light:SetFrameStrata("MEDIUM")
 light:SetFrameLevel(toggle:GetFrameLevel() + 4)
 light:SetAllPoints(toggle)
@@ -3225,7 +3225,7 @@ local function lightEdge()
 	local n = math.max(2, math.floor((toggle:GetWidth() or 48) / 16 + 0.5))
 	if light.vsEdge ~= n then
 		light.vsEdge = n
-		light:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = n })
+		light:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = n })   -- kit:keep status ring (see above)
 	end
 end
 lightEdge()
@@ -3727,14 +3727,20 @@ do
 	local bg = capture:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0, 0, 0, 0.35)
-	local msg = capture:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	msg:SetPoint("CENTER", 0, 80)
+	-- the words sit in the kit's floating box over the dimmed screen (2027-01-01: one look)
+	local box = CreateFrame("Frame", nil, capture)
+	box:SetSize(520, 100)
+	box:SetPoint("CENTER", 0, 80)
+	select(2, ...).Kit.Popup(box)   -- (the addon table: this file has no VB local)
+	local msg = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	msg:SetPoint("CENTER")
 	-- the same overlay sets the rotation key and the mode switch key (capture.target)
 	capture:SetScript("OnShow", function(self)
 		msg:SetText("|cff8fd6ffVoidBars|r: press the key for "
 			.. (self.target == "mode" and "switching ST / AoE" or "your rotation") .. "\n"
 			.. "|cffaaaaaa(a key, the mouse wheel up or down, or mouse button 3, 4 or 5;\n"
 			.. "Alt / Ctrl / Shift combinations work too. Esc cancels.)|r")
+		box:SetSize(math.max(200, (msg:GetStringWidth() or 480) + 40), math.max(60, (msg:GetStringHeight() or 60) + 30))
 	end)
 end
 local function withMods(key)

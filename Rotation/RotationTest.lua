@@ -267,17 +267,18 @@ local win, copyWin
 
 local function CopyWindow()
 	if copyWin then return copyWin end
-	local f = CreateFrame("Frame", "VoidSeqReportCopy", UIParent, "BasicFrameTemplateWithInset")
-	f:SetSize(520, 330); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("DIALOG")
+	local f = CreateFrame("Frame", "VoidSeqReportCopy", UIParent)
+	f:SetSize(520, 338); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("DIALOG")
+	VB.Kit.Window(f, { title = "Copy your report" })   -- the kit's window (2027-01-01: one look)
 	f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	ns.Move(f, { db = function() return VoidBarsSeqDB end, key = "reportCopy" })   -- drag + kept after a restart (VoidMove.lua)
-	f.TitleText:SetText("Copy your report")
 	local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	hint:SetPoint("TOPLEFT", 14, -32); hint:SetWidth(490); hint:SetJustifyH("LEFT")
+	hint:SetPoint("TOPLEFT", 14, -40); hint:SetWidth(490); hint:SetJustifyH("LEFT")
 	hint:SetText("Press Ctrl+C, then paste it in #rotation-reports on our Discord with a line about how it felt.")
-	local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-	sf:SetPoint("TOPLEFT", 14, -52); sf:SetPoint("BOTTOMRIGHT", -32, 70)
+	local sf = VB.Kit.Scroll(f)   -- the kit's scroll box
+	sf:SetPoint("TOPLEFT", 14, -60); sf:SetPoint("BOTTOMRIGHT", -32, 70)
+	VB.Kit.Box(sf, VB.Kit.FIELD, VB.Kit.EDGE, 6)   -- the text sits in the kit's field
 	local eb = CreateFrame("EditBox", nil, sf)
 	eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject("ChatFontSmall"); eb:SetWidth(460)
 	eb:SetScript("OnEscapePressed", function() f:Hide() end)
@@ -299,14 +300,14 @@ end
 
 local function Window()
 	if win then return win end
-	local f = CreateFrame("Frame", "VoidSeqTestWindow", UIParent, "BasicFrameTemplateWithInset")
-	f:SetSize(430, 140 + ROWS * 16); f:SetPoint("CENTER", 260, 0)
+	local f = CreateFrame("Frame", "VoidSeqTestWindow", UIParent)
+	f:SetSize(430, 148 + ROWS * 16); f:SetPoint("CENTER", 260, 0)
+	VB.Kit.Window(f, { title = "Rotation key: Test my rotation" })   -- the kit's window (2027-01-01: one look)
 	f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	ns.Move(f, { db = function() return VoidBarsSeqDB end, key = "testWindow" })   -- drag + kept after a restart (VoidMove.lua)
-	f.TitleText:SetText("Rotation key: Test my rotation")
 	f.head = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	f.head:SetPoint("TOPLEFT", 14, -32); f.head:SetWidth(400); f.head:SetJustifyH("LEFT")
+	f.head:SetPoint("TOPLEFT", 14, -40); f.head:SetWidth(400); f.head:SetJustifyH("LEFT")
 	-- The table hangs under the header, however many lines the header wraps to.
 	f.colHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	f.colHead:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 2, -10)
@@ -320,18 +321,17 @@ local function Window()
 		r.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.note:SetPoint("TOPLEFT", r.name, "TOPLEFT", 294, 0); r.note:SetWidth(110); r.note:SetJustifyH("LEFT")
 		f.rows[i] = r
 	end
-	f.start = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	f.start:SetSize(110, 22); f.start:SetPoint("BOTTOMLEFT", 12, 12)
-	f.copy = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	f.copy:SetSize(110, 22); f.copy:SetPoint("LEFT", f.start, "RIGHT", 8, 0); f.copy:SetText("Copy report")
-	f.copy:SetScript("OnClick", ShowCopy)
-	f.copy:SetScript("OnEnter", function(self)
+	f.start = VB.Kit.GoldButton(f, "", 110, 22)   -- the window's one main action: gold
+	f.start:SetPoint("BOTTOMLEFT", 12, 12)
+	f.copy = VB.Kit.Button(f, "Copy report", 110, ShowCopy)
+	f.copy:SetPoint("LEFT", f.start, "RIGHT", 8, 0)
+	f.copy:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:AddLine("Copy report")
 		GameTooltip:AddLine(DISCLOSURE, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
-	f.copy:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.copy:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	f:SetScript("OnHide", function()
 		if test.state == "armed" then test.state = "idle"; Listen(false) end
 	end)
@@ -347,11 +347,11 @@ Refresh = function()
 	if test.state == "armed" then
 		f.head:SetText("Ready. Attack a training dummy in " .. (test.mode == "AOE" and "AoE" or "single-target")
 			.. " mode for 2-3 minutes. The test starts when combat starts and ends when combat ends.")
-		f.start:SetText("Cancel")
+		f.start:SetLabel("Cancel")
 		f.start:SetScript("OnClick", function() test.state = "idle"; Listen(false); Refresh() end)
 	elseif test.state == "running" or test.state == "finishing" then
 		f.head:SetText("Recording... leave combat to finish.")
-		f.start:SetText("Recording"); f.start:SetScript("OnClick", nil)
+		f.start:SetLabel("Recording"); f.start:SetScript("OnClick", nil)
 	elseif test.state == "done" then
 		local rows, mins = Rows()
 		local secs = math.floor(mins * 60 + 0.5)
@@ -372,11 +372,11 @@ Refresh = function()
 			r.top:SetText(row.top and ("%.1f"):format(row.top) or "-")
 			r.note:SetText("|cff" .. row.color .. row.note .. "|r")
 		end
-		f.start:SetText("Test again")
+		f.start:SetLabel("Test again")
 		f.start:SetScript("OnClick", function() VS.StartRotationTest() end)
 	else
 		f.head:SetText("Hit a training dummy for 2-3 minutes. You'll see each spell's casts per minute next to the top players' for your spec and hero tree.")
-		f.start:SetText("Start test")
+		f.start:SetLabel("Start test")
 		f.start:SetScript("OnClick", function() VS.StartRotationTest() end)
 	end
 	-- header + table + buttons

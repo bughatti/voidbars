@@ -10,7 +10,26 @@ if VB and VB.partRunning and (VB.oldSeq or not VB.partRunning.rotation) then ret
 local ADDON, VS = "VoidBars", VB.Seq or VB
 
 local panel = CreateFrame("Frame")
+VB.Kit.Box(panel, VB.Kit.PANEL, VB.Kit.EDGE, 10)   -- the kit's page: it shows in the game's Options and in the VoidBars window (2027-01-01)
 panel.name = "VoidSequencer"
+
+-- Drawn with the kit (2027-01-01: one look, VB.Kit). Buttons are the kit's pill, answering to the Button calls this
+-- panel makes (SetText, GetFontString, SetEnabled greys the words); tick boxes are the kit's, words beside them.
+local K = VB.Kit
+local function KitButton(parent)
+	local b = K.Button(parent, "", 90)
+	b:SetFontString(b.text)
+	b:SetNormalFontObject("GameFontHighlightSmall")
+	b:SetDisabledFontObject("GameFontDisableSmall")
+	return b
+end
+local function KitCheck(parent, label, font, onClick)
+	local c = K.Check(parent, label, onClick)
+	c.label:SetFontObject(font or "GameFontHighlight")
+	c:SetHitRectInsets(0, -(c.label:GetStringWidth() + 8), 0, 0)
+	c.Text = c.label
+	return c
+end
 
 local editMode = "ST"        -- which rotation the editor is showing
 local RefreshList            -- forward decl (used by menus/popups below)
@@ -22,7 +41,7 @@ local pendingModMod          -- which modifier (alt/ctrl/shift) the mod custom-n
 -- ---------------------------------------------------------------------------
 local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 title:SetPoint("TOPLEFT", 16, -16)
-title:SetText("Rotation key")
+title:SetText(K.ICE .. "Rotation key|r")   -- the kit's title colour
 
 local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
@@ -35,34 +54,24 @@ sub:SetText("One-button rotation sequencer. Spam your key; the ST/AoE switch pic
 -- Master enable toggle. OFF releases your key (restoring whatever was bound
 -- there) so you can try VoidSequencer risk-free and revert instantly.
 -- ---------------------------------------------------------------------------
-local enableCB = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-enableCB:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
-enableCB.Text:SetText("Enable the rotation key  (binds your key + runs the rotation)")
-enableCB.Text:SetFontObject("GameFontNormal")
-enableCB:SetScript("OnClick", function(self)
+local enableCB = KitCheck(panel, "Enable the rotation key  (binds your key + runs the rotation)", "GameFontHighlight", function(self)
 	if VS.SetEnabled then VS.SetEnabled(self:GetChecked()) end
 end)
+enableCB:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 4, -20)
 
 -- (Priority mode, one step holding every spell, was removed 2026-10-30: a press makes one
 -- on-GCD try, so it only ever tried the first spell.)
 
 -- Cadence glow toggle. A green on-screen pulse that lights when you are off the
 -- global cooldown -- tap your key in rhythm with it so fast mashing can't skip steps.
-local pacerCB = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-pacerCB:SetPoint("TOPLEFT", enableCB, "BOTTOMLEFT", 0, -6)
-pacerCB.Text:SetText("Cadence glow")
-pacerCB.Text:SetFontObject("GameFontHighlight")
-pacerCB:SetScript("OnClick", function(self)
+local pacerCB = KitCheck(panel, "Cadence glow", "GameFontHighlight", function(self)
 	if VS.SetPacer then VS.SetPacer(self:GetChecked()) end
 end)
+pacerCB:SetPoint("TOPLEFT", enableCB, "BOTTOMLEFT", 0, -14)
 
 -- On-screen ST/AoE switch. Right-clicking VoidSequencer's minimap/VoidHub icon also
 -- hides it, which is easy to do by accident -- this is the visible way back.
-local switchCB = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-switchCB:SetPoint("LEFT", pacerCB, "LEFT", 300, 0)   -- placed beside the cadence box below (room for the editor)
-switchCB.Text:SetText("Show the ST / AoE switch on screen")
-switchCB.Text:SetFontObject("GameFontHighlight")
-switchCB:SetScript("OnClick", function(self)
+local switchCB = KitCheck(panel, "Show the ST / AoE switch on screen", "GameFontHighlight", function(self)
 	if InCombatLockdown() then   -- the switch is a secure button: no show/hide in combat
 		self:SetChecked(not self:GetChecked())
 		print("|cff8fd6ffVoidBars|r: leave combat to show or hide the switch.")
@@ -72,18 +81,19 @@ switchCB:SetScript("OnClick", function(self)
 	VoidBarsSeqDB.switchHidden = not show
 	if VS.ApplyEnabled then VS.ApplyEnabled() end   -- the switch's visibility driver
 end)
+switchCB:SetPoint("LEFT", pacerCB, "LEFT", 300, 0)   -- placed beside the cadence box below (room for the editor)
 
 -- ---------------------------------------------------------------------------
 -- Keybind row
 -- ---------------------------------------------------------------------------
-local kbLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-kbLabel:SetPoint("TOPLEFT", pacerCB, "BOTTOMLEFT", 0, -12)
+local kbLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+kbLabel:SetPoint("TOPLEFT", pacerCB, "BOTTOMLEFT", -4, -20)
 kbLabel:SetText("Rotation keybind:")
 
 local kbCurrent = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 kbCurrent:SetPoint("LEFT", kbLabel, "RIGHT", 10, 0)
 
-local kbButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local kbButton = KitButton(panel)
 kbButton:SetSize(110, 22)
 kbButton:SetPoint("LEFT", kbCurrent, "RIGHT", 14, 0)
 kbButton:SetText("Set Keybind")
@@ -99,16 +109,16 @@ end)
 -- shouldn't) silently overwrite your talents. At lower level WoW trims to affordable
 -- points. A dropdown keeps the panel clean instead of a button per build.
 -- Mode switch key + key press light (CurseForge requests, 2026-11-27)
-local mkLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local mkLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 mkLabel:SetPoint("TOPLEFT", kbLabel, "BOTTOMLEFT", 0, -16)
 mkLabel:SetText("Mode switch key:")
 
-local mkButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local mkButton = KitButton(panel)
 mkButton:SetSize(80, 22)
 mkButton:SetPoint("LEFT", mkLabel, "RIGHT", 10, 0)
 mkButton:SetText("Set Key")
 
-local mkClear = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local mkClear = KitButton(panel)
 mkClear:SetSize(54, 22)
 mkClear:SetPoint("LEFT", mkButton, "RIGHT", 4, 0)
 mkClear:SetText("Clear")
@@ -133,18 +143,15 @@ local function modeKeyTip(self)
 		.. " Clear gives the key back what it did before.", 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
-mkButton:SetScript("OnEnter", modeKeyTip)
-mkButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+mkButton:HookScript("OnEnter", modeKeyTip)
+mkButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-local lightCB = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-lightCB:SetPoint("LEFT", mkLabel, "LEFT", 380, 0)
-lightCB.Text:SetText("Key press highlight")
-lightCB.Text:SetFontObject("GameFontHighlight")
-lightCB:SetScript("OnClick", function(self)
+local lightCB = KitCheck(panel, "Key press highlight", "GameFontHighlight", function(self)
 	if VS.SetKeyLight then VS.SetKeyLight(self:GetChecked()) end
 	if VS.RefreshKeyLight then VS.RefreshKeyLight(panel:IsShown()) end
 end)
-lightCB:SetScript("OnEnter", function(self)
+lightCB:SetPoint("LEFT", mkLabel, "LEFT", 380, 0)
+lightCB:HookScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine("Key press highlight")
 	GameTooltip:AddLine("A coloured border on the switch that lights while your rotation key is down and stays lit"
@@ -152,14 +159,14 @@ lightCB:SetScript("OnEnter", function(self)
 	GameTooltip:AddLine("Its color and the switch's size: the button beside it.", 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end)
-lightCB:SetScript("OnLeave", function() GameTooltip:Hide() end)
+lightCB:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
 local SWITCH_SIZES = { { "Small", 32 }, { "Medium", 40 }, { "Large", 48 }, { "Huge", 64 } }
 local LIGHT_COLORS = {
 	{ "Gold", 1, 0.82, 0 }, { "Green", 0.25, 1, 0.4 }, { "Red", 1, 0.25, 0.25 },
 	{ "Blue", 0.2, 0.6, 1 }, { "Purple", 0.8, 0.4, 1 }, { "White", 1, 1, 1 },
 }
-local lightMenu = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local lightMenu = KitButton(panel)
 lightMenu:SetSize(70, 22)
 lightMenu:SetPoint("LEFT", lightCB.Text, "RIGHT", 8, 0)
 lightMenu:SetText("Look...")
@@ -192,11 +199,11 @@ lightMenu:SetScript("OnClick", function(self)
 	end)
 end)
 
-local buildLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local buildLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 buildLabel:SetPoint("TOPLEFT", mkLabel, "BOTTOMLEFT", 0, -16)
 buildLabel:SetText("Recommended talent build:")
 
-local buildButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local buildButton = KitButton(panel)
 buildButton:SetSize(240, 22)
 buildButton:SetPoint("LEFT", buildLabel, "RIGHT", 10, 0)
 do
@@ -252,7 +259,7 @@ buildButton:SetScript("OnClick", function(self)
 		end
 	end)
 end)
-buildButton:SetScript("OnEnter", function(self)
+buildButton:HookScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine("Recommended talent build")
 	GameTooltip:AddLine("Switch to a build: one click changes spec (if needed), talents and hero tree. Out of combat.", 1, 1, 1, true)
@@ -260,7 +267,7 @@ buildButton:SetScript("OnEnter", function(self)
 	GameTooltip:AddLine("Leveling: pick it again after each level-up to spend the new points. Points the build can't use yet go on open talents until it can.", 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end)
-buildButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+buildButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
 local function RefreshBuildButtons()
 	local n = 0
@@ -285,11 +292,11 @@ end
 -- Rotation picker: every rotation this spec can run. Tuned ones are hand-built; the
 -- others are generated per hero tree from the top players' casts (Rotations.lua).
 -- Automatic = tuned if there is one for your hero tree, else your hero tree's.
-local rotLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local rotLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 rotLabel:SetPoint("TOPLEFT", buildLabel, "BOTTOMLEFT", 0, -16)
 rotLabel:SetText("Rotation:")
 
-local rotButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local rotButton = KitButton(panel)
 rotButton:SetSize(300, 22)
 rotButton:SetPoint("LEFT", rotLabel, "RIGHT", 10, 0)
 do
@@ -406,7 +413,7 @@ local function RefreshRotationButton()
 	rotButton:SetEnabled(true)
 end
 
-local checkLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local checkLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 checkLabel:SetPoint("TOPLEFT", rotLabel, "BOTTOMLEFT", 0, -14)
 checkLabel:SetText("Rotation check:")
 
@@ -414,37 +421,37 @@ local checkText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall
 checkText:SetPoint("LEFT", checkLabel, "RIGHT", 10, 0)
 checkText:SetWidth(220); checkText:SetJustifyH("LEFT"); checkText:SetWordWrap(false)
 
-local checkButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local checkButton = KitButton(panel)
 checkButton:SetSize(70, 22)
 checkButton:SetPoint("LEFT", checkText, "RIGHT", 8, 0)
 checkButton:SetText("Details")
 checkButton:SetScript("OnClick", function() if VS.PrintRotationCheck then VS.PrintRotationCheck() end end)
-checkButton:SetScript("OnEnter", function(self)
+checkButton:HookScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine("Rotation check")
 	GameTooltip:AddLine("Compares the rotation with your talents: spells you don't have, steps that can't fire, talented abilities it never casts, and the hero tree it was built for. Full list goes to chat (/vscheck).", 1, 1, 1, true)
 	GameTooltip:Show()
 end)
-checkButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+checkButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-local testButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local testButton = KitButton(panel)
 testButton:SetSize(120, 22)
 testButton:SetPoint("LEFT", checkButton, "RIGHT", 6, 0)
 testButton:SetText("Test my rotation")
 testButton:SetScript("OnClick", function() if VS.OpenRotationTest then VS.OpenRotationTest() end end)
-testButton:SetScript("OnEnter", function(self)
+testButton:HookScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:AddLine("Test my rotation")
 	GameTooltip:AddLine("Hit a training dummy for 2-3 minutes and see each spell's casts per minute next to the top players' for your spec. Copy the report into our Discord to help tune it (/vstest).", 1, 1, 1, true)
 	GameTooltip:Show()
 end)
-testButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+testButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
 local function RefreshCheck()
 	checkText:SetText(VS.RotationSummary and VS.RotationSummary() or "")
 end
 
-local modLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local modLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 modLabel:SetPoint("TOPLEFT", checkLabel, "BOTTOMLEFT", 0, -12)
 modLabel:SetText("Hold a key while you press your rotation key to cast instead:")
 
@@ -472,7 +479,7 @@ for _, def in ipairs({
 	lbl:SetPoint("LEFT", 0, 0); lbl:SetWidth(40); lbl:SetJustifyH("LEFT")
 	lbl:SetText(def.short)
 
-	local btn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+	local btn = KitButton(row)
 	btn:SetSize(150, 22); btn:SetPoint("LEFT", lbl, "RIGHT", 4, 0)
 	local bfs = btn:GetFontString()
 	if bfs then bfs:SetFontObject("GameFontHighlightSmall"); bfs:SetWordWrap(false); bfs:SetWidth(140) end
@@ -517,7 +524,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Rotation editor: ST / AoE tabs
 -- ---------------------------------------------------------------------------
-local edLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local edLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 edLabel:SetPoint("TOPLEFT", modAnchor, "BOTTOMLEFT", 0, -14)
 edLabel:SetText("Rotation editor: each press runs the next step, top to bottom, then starts over")
 
@@ -526,25 +533,22 @@ local status = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 status:SetPoint("TOPLEFT", edLabel, "BOTTOMLEFT", 0, -4)
 status:SetWidth(560); status:SetJustifyH("LEFT")
 
-local tabST = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-tabST:SetSize(110, 22)
+-- the two lists: the kit's tabs, the one you're editing lit
+local tabST = K.Tab(panel, 22)
 tabST:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
-tabST:SetText("Single Target")
 tip(tabST, "Single Target", "The steps for one enemy (bosses). The ST / AoE switch on screen picks which list key 1 runs.")
 
-local tabAOE = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-tabAOE:SetSize(110, 22)
+local tabAOE = K.Tab(panel, 22)
 tabAOE:SetPoint("LEFT", tabST, "RIGHT", 6, 0)
-tabAOE:SetText("AoE")
 tip(tabAOE, "AoE", "The steps for several enemies (packs). The ST / AoE switch on screen picks which list key 1 runs.")
 
-local defBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local defBtn = KitButton(panel)
 defBtn:SetSize(150, 22)
 defBtn:SetPoint("LEFT", tabAOE, "RIGHT", 24, 0)
 defBtn:SetText("Restore suggested steps")
 tip(defBtn, "Restore suggested steps", "Puts the suggested rotation's steps back into this list (Single Target or AoE) of YOUR rotation. Your other list, every-press lines and modifier casts stay as they are.")
 
-local headBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local headBtn = KitButton(panel)
 headBtn:SetSize(110, 22)
 headBtn:SetPoint("LEFT", defBtn, "RIGHT", 6, 0)
 headBtn:SetText("Every press...")
@@ -569,9 +573,12 @@ local function RefreshStatus()
 end
 
 local function tabVisual()
+	tabST:Set("Single Target", nil, editMode == "ST"); tabST:SetWidth(110)
+	tabAOE:Set("AoE", nil, editMode == "AOE"); tabAOE:SetWidth(110)
 	tabST:SetEnabled(editMode ~= "ST")
 	tabAOE:SetEnabled(editMode ~= "AOE")
 end
+tabVisual()
 
 -- ---------------------------------------------------------------------------
 -- Scrollable step list
@@ -580,7 +587,7 @@ end
 -- between the hint above and that button below. This way both stay on-screen no matter
 -- how much sits above (build row, modifiers), and the scrollbar's down-arrow never
 -- collides with the window's bottom chrome -- the list just gets shorter and scrolls.
-local addStepBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+local addStepBtn = KitButton(panel)
 addStepBtn:SetSize(120, 22)
 addStepBtn:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)
 addStepBtn:SetText("+ Add Step")
@@ -591,7 +598,7 @@ addStepBtn:SetScript("OnClick", function()
 end)
 tip(addStepBtn, "Add a step", "Adds an empty step at the bottom. Click its (pick) button to choose a spell.")
 
-local scroll = CreateFrame("ScrollFrame", "VoidSeqEditScroll", panel, "UIPanelScrollFrameTemplate")
+local scroll = K.Scroll(panel, "VoidSeqEditScroll")   -- the kit's scroll box
 scroll:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -10)
 scroll:SetPoint("BOTTOMLEFT", addStepBtn, "TOPLEFT", 0, 12)
 scroll:SetWidth(560)
@@ -641,7 +648,7 @@ end
 local function acquireTile(r, j)
 	local t = r.tiles[j]
 	if not t then
-		t = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+		t = KitButton(r)
 		t:SetSize(108, 22)
 		t.row = r
 		-- keep long names (e.g. "Dark Transformation") inside the button: small
@@ -653,7 +660,7 @@ local function acquireTile(r, j)
 			fs:SetWidth(100)
 		end
 		t:SetScript("OnClick", function(self) openSpellMenu(self, self.row.index, self.slot) end)
-		t:SetScript("OnEnter", function(self)
+		t:HookScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			local v = VS.Seq(editMode)[self.row.index]
 			v = v and v[self.slot] or ""
@@ -662,7 +669,7 @@ local function acquireTile(r, j)
 			GameTooltip:AddLine("In a step the first one that's ready is cast; the ones after it are fallbacks.", 0.7, 0.7, 0.7, true)
 			GameTooltip:Show()
 		end)
-		t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		t:HookScript("OnLeave", function() GameTooltip:Hide() end)
 		r.tiles[j] = t
 	end
 	return t
@@ -675,29 +682,27 @@ local function acquireRow(i)
 	r:SetSize(536, 28)
 	r.tiles = {}
 
-	-- a dark strip behind each row so spell tiles read cleanly over the world
-	r.bg = r:CreateTexture(nil, "BACKGROUND")
-	r.bg:SetPoint("TOPLEFT", 0, 0)
-	r.bg:SetPoint("BOTTOMRIGHT", 0, 2)
+	-- each row on the kit's box so spell tiles read cleanly over the world
+	K.Box(r, K.ROW, K.EDGE, 6)
 
-	r.num = r:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	r.num = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	r.num:SetPoint("LEFT", 0, 0); r.num:SetWidth(26); r.num:SetJustifyH("RIGHT")
 
-	r.up = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.up = KitButton(r)
 	r.up:SetSize(30, 20); r.up:SetText("Up"); r.up:SetPoint("LEFT", r.num, "RIGHT", 6, 0)
 	r.up:SetScript("OnClick", function() VS.MoveStep(editMode, r.index, -1); VS.Apply(); RefreshList() end)
 
-	r.dn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.dn = KitButton(r)
 	r.dn:SetSize(30, 20); r.dn:SetText("Dn"); r.dn:SetPoint("LEFT", r.up, "RIGHT", 2, 0)
 	r.dn:SetScript("OnClick", function() VS.MoveStep(editMode, r.index, 1); VS.Apply(); RefreshList() end)
 
-	r.del = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.del = KitButton(r)
 	r.del:SetSize(34, 20); r.del:SetText("Del"); r.del:SetPoint("LEFT", r.dn, "RIGHT", 2, 0)
 	r.del:SetScript("OnClick", function()
 		if #VS.Seq(editMode) > 1 then VS.RemoveStep(editMode, r.index); VS.Apply(); RefreshList() end
 	end)
 
-	r.add = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.add = KitButton(r)
 	r.add:SetSize(54, 20); r.add:SetText("+ Spell")
 	r.add:SetScript("OnClick", function(self) openSpellMenu(self, r.index, nil) end)
 	tip(r.up, "Move up", "Moves this step one place earlier.")
@@ -716,7 +721,7 @@ RefreshList = function()
 	for i, step in ipairs(seq) do
 		local r = acquireRow(i)
 		r.index = i
-		r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0.10)
+		K.Recolor(r, (i % 2 == 0) and K.CARD or K.ROW, nil)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
 		r:Show()
@@ -767,16 +772,14 @@ do
 	local f
 	ShowTextDialog = function(o)
 		if not f then
-			f = CreateFrame("Frame", "VoidSeqTextDialog", UIParent, "BackdropTemplate")
+			f = CreateFrame("Frame", "VoidSeqTextDialog", UIParent)
 			f:SetSize(520, 300); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
-			f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-			f:SetBackdropColor(0.05, 0.05, 0.08, 0.97); f:SetBackdropBorderColor(0.6, 0.4, 0.9, 1)
+			K.Window(f, { title = "" })   -- the kit's window (f.title, the close cross)
 			f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
 			f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-			f.title = f:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge"); f.title:SetPoint("TOPLEFT", 14, -12)
 			f.help = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-			f.help:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6); f.help:SetWidth(490); f.help:SetJustifyH("LEFT")
-			local sc = CreateFrame("ScrollFrame", "VoidSeqTextDialogScroll", f, "UIPanelScrollFrameTemplate")
+			f.help:SetPoint("TOPLEFT", 14, -(f.top + 8)); f.help:SetWidth(490); f.help:SetJustifyH("LEFT")
+			local sc = K.Scroll(f, "VoidSeqTextDialogScroll")   -- the kit's scroll box
 			sc:SetPoint("TOPLEFT", f.help, "BOTTOMLEFT", 0, -8); sc:SetPoint("BOTTOMRIGHT", -32, 44)
 			local eb = CreateFrame("EditBox", nil, sc)
 			eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject("ChatFontNormal"); eb:SetWidth(460)
@@ -785,11 +788,12 @@ do
 				if user and f.readOnly then self:SetText(f.orig or ""); self:HighlightText() end
 			end)
 			sc:SetScrollChild(eb); f.eb = eb
-			local bg = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-			bg:SetPoint("TOPLEFT", sc, -4, 4); bg:SetPoint("BOTTOMRIGHT", sc, 4, -4); bg:SetColorTexture(0, 0, 0, 0.5)
+			local well = CreateFrame("Frame", nil, f)   -- the text sits in the kit's field
+			well:SetPoint("TOPLEFT", sc, -4, 4); well:SetPoint("BOTTOMRIGHT", sc, 4, -4)
+			K.Box(well, K.FIELD, K.EDGE, 6)
 			sc:EnableMouse(true); sc:SetScript("OnMouseDown", function() eb:SetFocus() end)
-			f.ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate"); f.ok:SetSize(100, 22); f.ok:SetPoint("BOTTOMRIGHT", -120, 12)
-			f.cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate"); f.cancel:SetSize(100, 22); f.cancel:SetPoint("BOTTOMRIGHT", -14, 12)
+			f.ok = K.GoldButton(f, "", 100, 22); f.ok:SetPoint("BOTTOMRIGHT", -120, 12)   -- the one main action (Save / Import)
+			f.cancel = K.Button(f, "", 100); f.cancel:SetPoint("BOTTOMRIGHT", -14, 12)
 			f.cancel:SetScript("OnClick", function() f:Hide() end)
 			f.ok:SetScript("OnClick", function()
 				if f.onAccept then
@@ -805,8 +809,8 @@ do
 		f.readOnly, f.orig, f.onAccept = o.readOnly, o.text or "", o.onAccept
 		f.eb:SetText(o.text or "")
 		f.ok:SetShown(not o.readOnly)
-		f.ok:SetText(o.okText or OKAY)
-		f.cancel:SetText(o.readOnly and CLOSE or CANCEL)
+		f.ok:SetLabel(o.okText or OKAY)
+		f.cancel:SetLabel(o.readOnly and CLOSE or CANCEL)
 		f:Show()
 		f.eb:SetFocus()
 		if o.readOnly then f.eb:HighlightText() end
