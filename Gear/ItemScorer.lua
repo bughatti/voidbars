@@ -67,12 +67,40 @@ local DEFAULT_WEIGHTS = {
 -- Resolve the weight for a stat given the active weights table.
 -- Primary stat gets a high baseline (1.0 effective).
 ----------------------------------------------------------------------
+-- WoW Forever stat keys a weights table may leave out (EffectValuer reads them since 2027-01-01): their weight then
+-- comes from the keys every table had before, so the leveling tables score exactly as they did.
+--   SpellDamage (damage-only spell power) = SpellPower - Healing (SpellPower is damage AND healing)
+--   ShadowPower / FirePower / ... (one school) = SchoolPower
+--   FeralAttackPower (attack power in cat / bear form) = a quarter of AttackPower (the old "in a form" discount)
+local SCHOOL_KEYS = { ShadowPower = true, FirePower = true, FrostPower = true, ArcanePower = true,
+    NaturePower = true, HolyPower = true }
+local function DerivedWeight(statName, weights)
+    if statName == "SpellDamage" and weights.SpellPower then
+        return math.max(0, weights.SpellPower - (weights.Healing or 0))
+    end
+    if SCHOOL_KEYS[statName] then
+        -- a table that names its own schools (the level-60 caster specs) gets nothing from the others: a mage has no
+        -- Shadow or Holy spells (Codex Astra 01-01); a table with no school keys (leveling) keeps SchoolPower
+        for k in pairs(SCHOOL_KEYS) do if weights[k] then return 0 end end
+        return weights.SchoolPower
+    end
+    -- attack power in cat / bear form: only a druid has forms (Codex Astra 01-01: a level-60 rogue table got a quarter)
+    if statName == "FeralAttackPower" and weights.AttackPower then
+        return 0   -- (a druid table names its own FeralAttackPower weight)
+    end
+    return nil
+end
+
 local function GetWeight(statName, weights, primaryStat)
     -- Primary stat handling
     if statName == primaryStat then return 1.0 end
     -- An explicit weight wins (Forever presets value off-primaries, e.g. Agility
     -- for a Warrior; retail presets only list secondaries, so this is a no-op there).
     if weights and weights[statName] then return weights[statName] end
+    if weights then
+        local d = DerivedWeight(statName, weights)
+        if d then return d end
+    end
     if statName == "Strength" or statName == "Agility" or statName == "Intellect" then
         -- Wrong primary for the spec — worth a small amount only (vendor / scrap)
         return 0.0
@@ -321,6 +349,31 @@ function Sc:ScoreLink(link, weights, primaryStat)
                 statScore = statScore + c
                 breakdown[key] = (breakdown[key] or 0) + c
             end
+        end
+        -- a healing line's damage half ("... and damage done by up to 7 ...", SpellDamage): should GetItemStats list
+        -- it as spell power, ScoreStats weighed it as damage AND healing. Spell power beyond the item's own "damage
+        -- and healing" lines is that damage: take its spell-power worth back out (the SpellDamage worth stays).
+        local extraSP = (have.SpellPower or 0) - math.min(have.SpellPower or 0, plain.SpellPower or 0)
+        local m = math.min(extraSP, plain.SpellDamage or 0)
+        if m > 0 then
+            local c = m * GetWeight("SpellPower", weights, primaryStat)
+            statScore = statScore - c
+            breakdown.SpellPower = (breakdown.SpellPower or 0) - c
+        end
+    end
+    -- a ranged weapon's DPS by its own weight where the table has one (level-60 tables, 2027-01-01): a hunter's bow is
+    -- most of their damage and a melee weapon a stat stick; a warrior's bow only pulls. Without RangedDPS: DPS, as before.
+    if VoidGear.IS_FOREVER and weights and weights.RangedDPS then
+        local _, _, _, loc = C_Item.GetItemInfoInstant(link)
+        local dps = stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+        if (loc == "INVTYPE_RANGED" or loc == "INVTYPE_RANGEDRIGHT" or loc == "INVTYPE_THROWN")
+            and type(dps) == "number" and dps > 0 then
+            local melee = dps * GetWeight("DPS", weights, primaryStat)
+            local c = dps * weights.RangedDPS
+            statScore = statScore - melee + c
+            breakdown.DPS = (breakdown.DPS or 0) - melee
+            if math.abs(breakdown.DPS) < 1e-9 then breakdown.DPS = nil end
+            breakdown.RangedDPS = c
         end
     end
     -- and a caster's wand: its DPS is their ranged attack (melee weapons' DPS stays 0 for them)

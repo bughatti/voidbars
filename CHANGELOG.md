@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.3.1] — 2027-01-02
+
+- **More accurate gear scores (WoW Forever).** Lines the gear window used to skip or miscount now count:
+  - "Increases healing done by up to 42 and damage done by up to 14": healers get the healing, casters the damage (it used to count no healing at all);
+  - spell damage for one school ("Shadow spells and effects"): it counts for the classes that cast that school, and nothing for the others;
+  - "Attack Power in Cat, Bear and Dire Bear forms": counts fully for druids and nothing for other classes;
+  - attack speed and casting speed lines, and Forever's plain "chance to hit / critical strike" lines (ratings that count for attacks and spells);
+  - "spell damage and healing, plus more against Demons": both parts count now.
+- **Tier 0 and 0.5 pieces with a "Classes:" line** (say "Classes: Warrior") are no longer suggested to a class that can't equip them, like a paladin for warrior plate.
+- A hunter's bow is scored by its own damage; for a warrior it only pulls.
+
 ## [2.3.0] — 2027-01-01
 
 - **One look everywhere:** the gear window, the rotation key options and its test window, each bar's settings, the keybind banner and the consumables menu have the same rounded navy Void look now.

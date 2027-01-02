@@ -77,21 +77,74 @@ local GEAR_SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 
 
 local function MyClass() return select(2, UnitClass("player")) or "WARRIOR" end
 
--- Can this character wear / wield it (by its type), and from what level? true/false, learnAt
+-- The item's "Classes: Warrior, Paladin" line (the game's own ITEM_CLASSES_ALLOWED format, so any client language):
+-- the class list, false = no such line, nil = the tooltip hasn't loaded (asked again next time). Remembered per item.
+local classLists = {}
+local classesPat
+local function ClassesPattern()
+    if classesPat then return classesPat end
+    local fmt = (type(ITEM_CLASSES_ALLOWED) == "string" and ITEM_CLASSES_ALLOWED) or "Classes: %s"
+    fmt = fmt:gsub("%%%d%$s", "%%s")   -- "%1$s" -> "%s"
+    local a, b = fmt:match("^(.-)%%s(.*)$")
+    if not a then a, b = fmt, "" end
+    local function esc(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
+    classesPat = "^" .. esc(a) .. "(.+)" .. esc(b) .. "$"
+    return classesPat
+end
+local function ClassList(itemID)
+    local c = classLists[itemID]
+    if c ~= nil then return c end
+    local get = C_TooltipInfo and C_TooltipInfo.GetItemByID
+    if not get then return false end
+    local ok, tt = pcall(get, itemID)
+    if not (ok and tt and tt.lines and #tt.lines > 1) then return nil end
+    local pat, found = ClassesPattern(), false
+    for i, line in ipairs(tt.lines) do
+        if TooltipUtil and TooltipUtil.SurfaceArgs then TooltipUtil.SurfaceArgs(line) end
+        local t = line.leftText
+        if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+            if t == RETRIEVING_ITEM_INFO then return nil end
+            local list = i > 1 and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match(pat)
+            if list then found = list; break end
+        end
+    end
+    classLists[itemID] = found
+    return found
+end
+-- Does a "Classes:" line let this character have it? (Tier 0 / 0.5 plate is "Classes: Warrior": a paladin wears plate
+-- but can't equip those; the coordinator, 2027-01-01.) true when there's no line or it isn't loaded yet.
+local function ClassAllowed(itemID)
+    local list = ClassList(itemID)
+    if not list then return true end
+    local me, file = UnitClass("player")
+    if not me then return true end
+    -- the class's name as the tooltip may write it (some languages have a male and a female name)
+    local names = { [me] = true }
+    if file and type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[file] then names[LOCALIZED_CLASS_NAMES_MALE[file]] = true end
+    if file and type(LOCALIZED_CLASS_NAMES_FEMALE) == "table" and LOCALIZED_CLASS_NAMES_FEMALE[file] then names[LOCALIZED_CLASS_NAMES_FEMALE[file]] = true end
+    for name in list:gmatch("[^,]+") do
+        if names[(name:gsub("^%s+", ""):gsub("%s+$", ""))] then return true end
+    end
+    return false
+end
+
+-- Can this character wear / wield it (by its type and the item's "Classes:" line), and from what level? true/false, learnAt
 local function CanWear(itemID)
     local _, _, _, equipLoc, _, classID, subID = GetItemInfoInstant(itemID)
     if not (equipLoc and SLOTS[equipLoc]) then return false end
     local cls = MyClass()
+    local ok, lv = false, nil
     if classID == 4 then
-        if subID == 0 then return true, 1 end            -- neck / ring / trinket / held in off hand
-        local lv = ARMOR[cls] and ARMOR[cls][subID]
-        return lv ~= nil, lv
+        if subID == 0 then ok, lv = true, 1            -- neck / ring / trinket / held in off hand
+        else
+            lv = ARMOR[cls] and ARMOR[cls][subID]
+            ok = lv ~= nil
+        end
     elseif classID == 2 then
-        if not (WEAPON[cls] and WEAPON[cls][subID]) then return false end
-        if equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONOFFHAND" then return true, 1 end
-        return true, 1
+        if WEAPON[cls] and WEAPON[cls][subID] then ok, lv = true, 1 end
     end
-    return false
+    if ok and not ClassAllowed(itemID) then return false end
+    return ok, lv
 end
 
 ----------------------------------------------------------------------
@@ -580,7 +633,11 @@ end
 local STAT_SHORT = { AttackPower = "AP", RangedAttackPower = "RAP", SpellPower = "Spell power", CritPct = "Crit %",
     HitPct = "Hit %", SpellCritPct = "Spell crit %", SpellHitPct = "Spell hit %", WeaponSkill = "Weapon skill",
     SchoolPower = "School spell dmg", WandDPS = "Wand DPS", DPS = "Weapon DPS", BlockValue = "Block value",
-    DodgePct = "Dodge %", ParryPct = "Parry %", BlockPct = "Block %" }
+    DodgePct = "Dodge %", ParryPct = "Parry %", BlockPct = "Block %",
+    -- keys the scorer reads since 2027-01-01 (EffectValuer: healing lines, schools, form attack power, speed)
+    SpellDamage = "Spell dmg", ShadowPower = "Shadow dmg", FirePower = "Fire dmg", FrostPower = "Frost dmg",
+    ArcanePower = "Arcane dmg", NaturePower = "Nature dmg", HolyPower = "Holy dmg", FeralAttackPower = "Feral AP",
+    RangedDPS = "Ranged DPS", HastePct = "Haste %", SpellHastePct = "Spell haste %", RangedHastePct = "Ranged haste %" }
 
 local function GearLines()
     local lines = {}
@@ -657,7 +714,7 @@ function F:Refresh()
     local w, primary = Context()
     local preset = VG.StatWeights and VG.StatWeights:GetCurrent()
     head:SetText(("Scored as |cffffffff%s|r: %s first, then %s"):format(preset and preset.label or MyClass(),
-        primary or "?", F.TopWeights(w)))
+        STAT_SHORT[primary or ""] or primary or "?", F.TopWeights(w, primary)))
     local lines
     -- the Gear sets tab: its own tabs where the "Scored as" line is, the note under them
     local sets = current == "sets" and VG.ForeverSetsUI
@@ -702,11 +759,13 @@ end
 -- next to these their weights read as a false priority ("Weapon DPS > Weapon skill > HP5" for a
 -- Rogue, seen live 2026-11-10).
 local EVERYDAY = { Strength = true, Agility = true, Intellect = true, Stamina = true, Spirit = true,
-    AttackPower = true, RangedAttackPower = true, SpellPower = true, Healing = true, DPS = true, WandDPS = true }
-function F.TopWeights(w)
+    AttackPower = true, RangedAttackPower = true, SpellPower = true, Healing = true, DPS = true, WandDPS = true,
+    RangedDPS = true, FeralAttackPower = true }
+function F.TopWeights(w, primary)
     local list = {}
     for k, v in pairs(w or {}) do
-        if type(v) == "number" and EVERYDAY[k] then list[#list + 1] = { k, v } end
+        -- (the level-60 tables list their main stat too: it's already named first)
+        if type(v) == "number" and EVERYDAY[k] and k ~= primary then list[#list + 1] = { k, v } end
     end
     table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
     local out = {}
@@ -866,7 +925,7 @@ F.Hub = {
         local w, primary = Context()
         local preset = VG.StatWeights and VG.StatWeights:GetCurrent()
         local headText = ("Scored as |cffffffff%s|r: %s first, then %s"):format(preset and preset.label or MyClass(),
-            primary or "?", F.TopWeights(w))
+            STAT_SHORT[primary or ""] or primary or "?", F.TopWeights(w, primary))
         if kind == "gear" then
             return GearLines(), headText, "Gold = its score with your class's weights, then what it comes from (on Forever the spec doesn't matter)."
         elseif kind == "dungeons" then

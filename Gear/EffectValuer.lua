@@ -100,16 +100,104 @@ end
 --   "+20 Attack Power." / "+36 Attack Power when fighting Undead."  AttackPower (x0.25)
 --   "Increases damage and healing done by magical spells and effects by up to 12."  SpellPower
 --   "Increases healing done by spells and effects by up to 22."    Healing
---   "Increases damage done by Shadow spells and effects by up to 10."  SchoolPower
+--   "Increases damage done by Shadow spells and effects by up to 10."  ShadowPower (one key per school)
+--   "+40 Attack Power in Cat, Bear, and Dire Bear forms only."      FeralAttackPower
+--   "Increases your attack speed by 1%."  HastePct   "... casting speed by 1%."  SpellHastePct
+--   (two stats on one line -- healing + damage, a crit / hit rating -- are EV:ClassicStats, below)
 --   "Restores 3 mana per 5 sec."  MP5      "Increased Defense +7."  Defense
 --   "Increased Daggers +3."  WeaponSkill  "Increased Fishing +5."  ""
 ----------------------------------------------------------------------
 local WEAPON_SKILLS = { "daggers", "swords", "axes", "maces", "fist weapons", "staves", "polearms",
     "bows", "guns", "crossbows", "two%-handed swords", "two%-handed axes", "two%-handed maces" }
 local PROF_SKILLS = { "fishing", "mining", "herbalism", "skinning", "cooking", "first aid" }
+-- one school's spell damage: its own key (ShadowPower ...), so a spec weighs its own school (a Shadow priest's
+-- "+30 Shadow damage" is all damage, a Frost mage's nothing); a table without that key uses SchoolPower (ItemScorer)
+local SCHOOLS = { shadow = "ShadowPower", fire = "FirePower", frost = "FrostPower", arcane = "ArcanePower",
+    nature = "NaturePower", holy = "HolyPower" }
+
+-- An Equip line that's a plain, always-on stat: no proc, no buff with a duration, no "after you ...".
+local function alwaysOn(t)
+    t = t:gsub("your chance to", "")   -- "Improves your chance to hit by 1%." is a stat; "a 2% chance on hit ..." isn't
+    return not (t:find("chance", 1, true) or t:find("for %d+ sec") or t:find("next", 1, true) or t:find("after", 1, true)
+        or t:find("when ", 1, true) or t:find("per piece", 1, true) or t:find("during", 1, true) or t:find("while", 1, true))
+end
+-- a speed line that's attack / casting speed, not movement
+local function hasteWords(t)
+    if t:find("run", 1, true) or t:find("movement", 1, true) or t:find("mount", 1, true) or t:find("swim", 1, true)
+        or t:find("ghost wolf", 1, true) then return false end
+    return t:find("haste", 1, true) or t:find("attack speed", 1, true) or t:find("casting speed", 1, true)
+        or t:find("attack and casting speed", 1, true)
+end
+
+----------------------------------------------------------------------
+-- WoW Forever Equip lines that are TWO plain stats at once (2027-01-01). Returns { {key, amount}, ... } or nil.
+-- ValueExtras reads these before ClassicStat, as plain stats (ItemScorer drops what GetItemStats already holds);
+-- ClassicEffect hands the same list back for an Equip line, so callers that read ClassicStat then ClassicEffect
+-- (ForeverUI set bonuses, the raid engine) value both parts too.
+--   "Increases healing done by up to 42 and damage done by up to 14 for all magical spells and effects."
+--       Healing 42 + SpellDamage 14 (82 of Forever's spells use this wording; it counted 0 healing for healers).
+--       SpellDamage = damage only; SpellPower = damage AND healing (the "damage and healing done" stat), so a healer's
+--       table weighs SpellPower = Healing + SpellDamage and nothing is counted twice.
+--   "Improves your chance to get a critical strike by 1.0%." / "... to hit by 1.0%." (no "with spells", no "melee"):
+--       Forever turned Classic's % lines into combat ratings (Blizzard API, profile-forever-us: Virtuous Robe, a priest
+--       piece, now has CRIT_RATING 14 = 1.0%; Rune Band of Wizardry, Classic "hit with spells by 1%", now HIT_RATING 10)
+--       and writes a rating as the plain line. A rating counts for spells too (TBC rule, which these ratings follow),
+--       so the plain line is CritPct + SpellCritPct (HitPct + SpellHitPct); each class weighs the half it uses.
+--       (Inferred from the data, not measured in game: check a caster's spell crit after putting one on.)
+--   "Increases your attack speed and casting speed by 1%." (Forever set bonuses, db2 spell 1300934): HastePct +
+--       SpellHastePct. One-sided speed lines ("attack speed", "casting speed") are single stats in ClassicStat.
+----------------------------------------------------------------------
+function EV:ClassicStats(text)
+    if type(text) ~= "string" then return nil end
+    local t = text:lower():gsub("^equip:%s*", ""):gsub("%s+", " ")
+    -- healing X and damage Y (both word orders Forever uses)
+    local heal, dmg = t:match("healing done by up to (%d+) and damage done by up to (%d+)")
+    if not heal then heal, dmg = t:match("healing done by spells and effects by up to (%d+) and damage done by up to (%d+)") end
+    if heal then
+        heal, dmg = tonumber(heal), tonumber(dmg)
+        -- only in some places ("... while in Snowy areas"): a part of the time, like a creature-type line
+        local f = t:find("while in", 1, true) and 0.25 or 1
+        return { { "Healing", heal * f }, { "SpellDamage", dmg * f } }
+    end
+    -- spell damage and healing X, plus Y more spell damage against one creature type ("Increases spell damage and
+    -- healing by up to 18. Grants an additional 18 spell damage against Demons."): both parts (Codex Astra 01-01: the
+    -- single-stat reader kept only the 18 and dropped the rest). The creature part counts as part of the time.
+    local both, extra, vs = t:match("spell damage and healing by up to (%d+).-additional (%d+) spell damage against (%a+)")
+    if both then
+        extra = tonumber(extra) * (vs == "humanoids" and 0.5 or 0.25)
+        return { { "SpellPower", tonumber(both) }, { "SpellDamage", extra } }
+    end
+    if not alwaysOn(t) then return nil end
+    local pct = tonumber(t:match("by (%d+%.?%d*)%%") or "")
+    if not pct then return nil end
+    local allKinds = t:find("all spells and attacks", 1, true)
+    if t:find("critical strike", 1, true) then
+        local spellOnly = t:find("spell", 1, true) and not allKinds
+        local physOnly = t:find("melee", 1, true) or t:find("ranged", 1, true)
+        if allKinds or not (spellOnly or physOnly) then return { { "CritPct", pct }, { "SpellCritPct", pct } } end
+        return nil
+    end
+    if t:find("chance to hit", 1, true) then
+        local spellOnly = t:find("spell", 1, true) and not allKinds
+        local physOnly = t:find("melee", 1, true) or t:find("ranged", 1, true)
+        if allKinds or not (spellOnly or physOnly) then return { { "HitPct", pct }, { "SpellHitPct", pct } } end
+        return nil
+    end
+    if hasteWords(t) then
+        local atk = t:find("attack", 1, true) or t:find("melee", 1, true)
+        local cast = t:find("cast", 1, true) or t:find("spell", 1, true)
+        -- "haste by 1%" with no kind named, or both named: attacks and spells
+        if (atk and cast) or not (atk or cast or t:find("ranged", 1, true)) then
+            return { { "HastePct", pct }, { "SpellHastePct", pct } }
+        end
+    end
+    return nil
+end
 
 function EV:ClassicStat(text)
     local t = text:lower():gsub("^equip:%s*", "")
+    -- a two-stat line (healing + damage, a rating for attacks and spells): ClassicStats has it, never half of it here
+    if self:ClassicStats(text) then return nil end
     -- decimals too: Forever's Pyrewood Signet Ring reads "Improves your chance to hit by 0.4%."
     -- (the whole-number pattern missed it, so its hit counted 0; seen 2026-11-15)
     local pct = tonumber(t:match("by (%d+%.?%d*)%%") or "")
@@ -119,6 +207,13 @@ function EV:ClassicStat(text)
     end
     if (t:find("chance to hit", 1, true) or t:find("hit chance", 1, true)) and pct then
         return t:find("spell", 1, true) and "SpellHitPct" or "HitPct", pct
+    end
+    -- one kind of speed, always on: "Increases your attack speed by 1%." / "Increases ranged attack speed by 15%." /
+    -- "Increases your casting speed by 2%." (Forever db2 spells 18065, 14824, 1220654)
+    if pct and hasteWords(t) and alwaysOn(t) then
+        if t:find("cast", 1, true) or t:find("spell", 1, true) then return "SpellHastePct", pct end
+        if t:find("ranged", 1, true) and not t:find("melee and ranged", 1, true) then return "RangedHastePct", pct end
+        return "HastePct", pct
     end
     if t:find("dodge", 1, true) and pct then return "DodgePct", pct end
     if t:find("parry", 1, true) and pct then return "ParryPct", pct end
@@ -138,12 +233,30 @@ function EV:ClassicStat(text)
         -- ITEM_MOD_ATTACK_POWER_SHORT = 12, so the game adds it on top against Humanoids; ItemScorer maps neither twice.)
         local vs = t:match("against (%a+)") or t:match("when fighting (%a+)")
         if vs then return "AttackPower", ap * (vs == "humanoids" and 0.5 or 0.25), ap end
-        if t:find("in cat", 1, true) or t:find("form", 1, true) then return "AttackPower", ap * 0.25, ap end
+        -- "+40 Attack Power in Cat, Bear, and Dire Bear forms only." (29 Forever spells): its own key, in full. A feral
+        -- druid's table weighs it like attack power; a table without it counts a quarter of attack power (as before);
+        -- other classes' level-60 tables give it nothing (they have no forms). 2027-01-01.
+        if t:find("in cat", 1, true) or t:find("form", 1, true) then return "FeralAttackPower", ap end
         return "AttackPower", ap
     end
     if upTo and t:find("damage and healing done by magical spells", 1, true) then return "SpellPower", upTo end
+    -- "Increases spell damage and healing by up to 18. Grants an additional 18 spell damage against Demons." (Forever)
+    if upTo and t:find("spell damage and healing by up to", 1, true) then return "SpellPower", upTo end
     if upTo and t:find("healing done by spells", 1, true) then return "Healing", upTo end
-    if upTo and t:find("damage done by %a+ spells") then return "SchoolPower", upTo end
+    if upTo then
+        -- damage only, against one creature type: "Increases damage done to Undead by magical spells and effects by up
+        -- to 46." / "... by up to 20 when fighting Demons." A part of the time, as the attack power lines (3rd = full).
+        -- Before the school match: "damage done by your spells ... when fighting Demons" read as a school named "your"
+        -- (Codex Astra 01-01)
+        local vs = t:match("damage done to (%a+) by magical spells") or
+            (t:find("damage done by your spells", 1, true) and t:match("when fighting (%a+)"))
+        if vs then return "SpellDamage", upTo * (vs == "humanoids" and 0.5 or 0.25), upTo end
+        local school = t:match("damage done by (%a+) spells")
+        if school and SCHOOLS[school] then return SCHOOLS[school], upTo end
+        if school and school ~= "up" and school ~= "your" then return "SchoolPower", upTo end
+        -- damage only, always: "Increases damage done by spells and effects by up to 12."
+        if t:find("damage done by spells and effects by up to", 1, true) then return "SpellDamage", upTo end
+    end
     local mp5 = tonumber(t:match("restores (%d+) mana per 5") or "")
     if mp5 then return "MP5", mp5 end
     local hp5 = tonumber(t:match("restores (%d+) health every 5") or "") or tonumber(t:match("restores (%d+) health per 5") or "")
@@ -189,6 +302,9 @@ end
 local function cooldownOf(t)
     local cd = t:match("%(([^()]-) cooldown%)")
     if not cd then return nil end
+    -- the game's tooltip keeps its plural codes: "(5 |4Min:Min; Cooldown)", "(1 |4Min:Min; 30 |4Sec:Sec; Cooldown)"
+    -- (VoidBarsGearDB.unreadLines, 2027-01-01): without this no buff with a cooldown shown that way was ever read
+    cd = cd:gsub("|4([^:;]*):[^;]*;", "%1")
     local total = 0
     for n, unit in cd:gmatch("(%d+)%s*(%a+)") do total = total + (seconds(n, unit) or 0) end
     return total > 0 and total or nil
@@ -219,7 +335,8 @@ local function buffStats(t)
     for word, key in pairs(BUFF_STATS) do add(key, tonumber((t:match(word .. " by (%d+)") or ""))) end
     local p = tonumber((t:match("critical strike[%a ]-by (%d+)%%") or t:match("crit[%a ]-by (%d+)%%") or ""))
     if p then add(t:find("spell", 1, true) and "SpellCritPct" or "CritPct", p) end
-    p = tonumber((t:match("chance to hit[%a ]-by (%d+)%%") or ""))
+    -- "chance to hit ... by 7%" and Forever's "Increases your Spell Hit chance by 7% for 20 sec."
+    p = tonumber((t:match("chance to hit[%a ]-by (%d+)%%") or t:match("hit chance by (%d+)%%") or ""))
     if p then add(t:find("spell", 1, true) and "SpellHitPct" or "HitPct", p) end
     add("HastePct", tonumber((t:match("attack speed by (%d+)%%") or "")))
     add("SpellHastePct", tonumber((t:match("casting speed by (%d+)%%") or "")))
@@ -286,6 +403,10 @@ function EV:ClassicEffect(kind, text)
     local plain = t:gsub("^equip:%s*", "")
     local wd = tonumber((plain:match("^%+(%d+) weapon damage%.?$")) or "")
     if wd then return { { "AttackPower", wd * 14 / self:MainHandSpeed() } } end
+    -- a two-stat plain line (healing + damage, a rating for attacks and spells): both parts, for callers that only
+    -- ask ClassicStat (one stat) and then this (ValueExtras reads ClassicStats itself, as plain stats)
+    local two = self:ClassicStats(text)
+    if two then return two end
     -- an Equip line that isn't a stat (ClassicStat had it first): thorns, mana cost of one spell...
     if nothing(t) then return {} end
     return nil
@@ -464,10 +585,17 @@ function EV:ValueExtras(link, weights, primary, budgetPerIlvl, opts)
         for _, eff in ipairs(self:ExtractEffects(lines)) do
             -- WoW Forever: a Classic stat line goes to details.classic (ItemScorer adds it to the
             -- stat score); an Equip line it can't read is worth nothing, never a flat guess
-            local key, amt, full, parts
-            if VoidGear.IS_FOREVER and eff.kind == "Equip" then key, amt, full = self:ClassicStat(eff.text) end
+            local key, amt, full, parts, two
+            -- two plain stats on one line (healing + damage, ...): each is a plain stat, deduped like one
+            if VoidGear.IS_FOREVER and eff.kind == "Equip" then two = self:ClassicStats(eff.text) end
+            if two then
+                details.classicStat = details.classicStat or {}
+                for _, p in ipairs(two) do details.classicStat[p[1]] = (details.classicStat[p[1]] or 0) + p[2] end
+                parts = two
+            end
+            if VoidGear.IS_FOREVER and eff.kind == "Equip" and not two then key, amt, full = self:ClassicStat(eff.text) end
             -- not a plain stat: a Use buff or a proc, as its average (ClassicEffect)
-            if VoidGear.IS_FOREVER and not key then parts = self:ClassicEffect(eff.kind, eff.text) end
+            if VoidGear.IS_FOREVER and not key and not two then parts = self:ClassicEffect(eff.kind, eff.text) end
             if key and not parts and full then   -- "against Humanoids": its full amount, in case GetItemStats holds it
                 details.classicCond = details.classicCond or {}
                 details.classicCond[key] = (details.classicCond[key] or 0) + full
